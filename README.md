@@ -27,7 +27,7 @@
 </tr>
 </table>
 
-**[See it work](#see-it-work) · [What people use it for](#what-people-use-it-for) · [ChatGPT plugin](#the-official-chatgpt-plugin) · [Install](#install) · [Pick your server](#pick-your-server) · [First minute](#first-minute) · [How it works](#how-it-works) · [Privacy](#privacy) · [Build](#build) · [Deploy](#deploy) · [License](#license)**
+**[See it work](#see-it-work) · [What people use it for](#what-people-use-it-for) · [ChatGPT plugin](#the-official-chatgpt-plugin) · [Install](#install) · [Pick your server](#pick-your-server) · [First minute](#first-minute) · [How it works](#how-it-works) · [Privacy](#privacy) · [Build](#build) · [License](#license)**
 
 </div>
 
@@ -225,7 +225,7 @@ server verifies the token, unseals the grant's key ──▶ api.calypso.so/v1  
 | **Fair use** | 120 requests per minute per caller across both servers. Over that: `429` with `Retry-After` |
 | **Empty team says so** | A team with no ready source gets the first-minute card instead of an answer, and never a guess |
 
-The authorization server lives in the Calypso web app at `login.calypso.so`, not here. This repo is the MCP server and the packaging for app directories.
+The authorization server lives in the Calypso web app at `login.calypso.so`, not here. This repo is the MCP server.
 
 ## Privacy
 
@@ -236,39 +236,13 @@ The authorization server lives in the Calypso web app at `login.calypso.so`, not
 
 ## Build
 
-Node 20 or later. CI runs both on every pull request and every push to `main`, on Node 20 and 22.
+For working on the server. Node 20 or later.
 
 ```bash
-cd server  && npm ci && npm test && npm run lint && npm run smoke   # MCP server
-cd plugins && npm ci && npm test && npm run build -- --profile all  # directory packages + SHA256SUMS
+cd server && npm ci && npm test && npm run lint && npm run smoke
 ```
 
-| Folder | What it is | Read more |
-|---|---|---|
-| [`server/`](server/) | The MCP server, hosted (Streamable HTTP, OAuth) and local (stdio, published to npm): one class per tool, presets, bearer auth, rate limit, the first-minute hatch | [server/README.md](server/README.md) |
-| [`plugins/`](plugins/) | Profiles, skills and the packaging tool for app directories. Same tree, same bytes: builds are reproducible | [plugins/README.md](plugins/README.md) |
-
-Probe a live deployment, `tools/list` included:
-
-```bash
-SMOKE_BASE_URL=https://mcp.calypso.so SMOKE_API_KEY=sk-… npm run smoke
-```
-
-## Deploy
-
-[`render.yaml`](render.yaml) describes the service: `elephant-mcp`, root `server/`, health check `/healthz`, manual deploys.
-
-The npm package publishes itself from `.github/workflows/publish.yml` on every push to `main` whose `server/package.json` version is not on the registry yet (environment `npm-publish`, secret `NPM_TOKEN`). Bump the version in the same pull request as the change.
-
-| Env | Default | Purpose |
-|---|---|---|
-| `ELEPHANT_PUBLIC_BASE_URL` | `https://mcp.calypso.so` | Public origin; each endpoint's token audience |
-| `CALYPSO_OAUTH_ISSUER` | `https://login.calypso.so` | Authorization server |
-| `CALYPSO_API_BASE_URL` | `https://api.calypso.so/v1` | Calypso API |
-| `ELEPHANT_TOKEN_ENC_KEY` | none | 32-byte base64 key, shared with the authorization server. Unset: OAuth off, API keys only |
-| `ELEPHANT_JWKS_URL` | `<issuer>/.well-known/jwks.json` | Token signing keys |
-| `ELEPHANT_REQUESTS_PER_MINUTE` | `120` | Per-caller request budget |
-| `PORT` | `8080` | Listen port |
+[`server/`](server/) is the MCP server, hosted (Streamable HTTP, OAuth) and local (stdio, published to npm): one class per tool, presets, bearer auth, rate limit and the first-minute hatch. [server/README.md](server/README.md) has its endpoints, settings and layout.
 
 ## License
 
@@ -282,8 +256,6 @@ The npm package publishes itself from `.github/workflows/publish.yml` on every p
 
 <sub>
 <a href="server/README.md">Server</a> ·
-<a href="plugins/README.md">Packaging</a> ·
-<a href="render.yaml">Deploy</a> ·
 <a href="https://calypso.so">Calypso</a> ·
 <a href="https://github.com/calypso-so/elephant-mcp/issues">Issues</a>
 </sub>

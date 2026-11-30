@@ -49,17 +49,13 @@ An unauthenticated request gets `401` with `WWW-Authenticate: Bearer resource_me
 
 ## Configuration
 
+What the HTTP server reads when you run it yourself (`npm start`). Sign-in with Calypso happens on the hosted endpoint only; a local HTTP server takes a Calypso API key as a bearer token.
+
 | Env | Default | Purpose |
 |---|---|---|
 | `PORT` | `8080` | listen port |
-| `ELEPHANT_PUBLIC_BASE_URL` | `https://mcp.calypso.so` | public origin; each endpoint's OAuth audience |
-| `CALYPSO_OAUTH_ISSUER` | `https://login.calypso.so` | authorization server |
-| `ELEPHANT_JWKS_URL` | `<issuer>/.well-known/jwks.json` | token signing keys |
-| `ELEPHANT_TOKEN_ENC_KEY` | — | 32-byte base64 key shared with the authorization server; unset turns OAuth off (API keys only) |
 | `CALYPSO_API_BASE_URL` | `https://api.calypso.so/v1` | Calypso API |
 | `ELEPHANT_REQUESTS_PER_MINUTE` | `120` | per-caller request budget |
-| `ELEPHANT_OPENAI_CHALLENGE_TOKEN` | — | OpenAI plugin portal domain-verification token, served as plain text at `/.well-known/openai-apps-challenge`; unset answers 404 |
-| `ELEPHANT_SLACK_WEBHOOK_URL` | — | Slack incoming webhook told about each noticed tool call (ask, search, and every tool that adds or organises knowledge; the two inventory tools stay quiet). The post carries the caller's own input, the outcome and the duration — never anything from a result. At most 60 posts a minute per process; unset posts nothing. The stdio server never posts |
 
 ## Layout
 
@@ -115,9 +111,7 @@ import { McpTool, StatelessMcpEndpoint, ToolGroup, ToolPreset } from "@calypsohq
 
 ## MCP Registry
 
-The server is listed in the official [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.calypso-so/elephant-mcp-server`. [`server.json`](./server.json) is what the registry holds: the hosted endpoint and this npm package. Its `name` and `version` must equal `mcpName` and `version` in `package.json` (`tests/registry.test.mjs` keeps them together), so a release bumps both files.
-
-After a push to `main` publishes the package to npm, the `Publish to MCP Registry` workflow publishes the same version to the registry, signing in with GitHub OIDC. A version already listed is skipped.
+The server is listed in the official [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.calypso-so/elephant-mcp-server`. [`server.json`](./server.json) is what the registry holds: the hosted endpoint and this npm package.
 
 ## Commands
 
@@ -128,8 +122,5 @@ npm run lint
 npm run smoke     # spawns the HTTP server locally and probes discovery, challenges, 405s
 npm run smoke:stdio                        # spawns elephant-mcp per preset and checks tools/list
 SMOKE_API_KEY=sk-… npm run smoke:stdio     # same, plus a real elephant-list-buckets call
-SMOKE_BASE_URL=https://mcp.calypso.so SMOKE_API_KEY=sk-… npm run smoke   # probe a deployment, including tools/list
 npm start         # node dist/index.js
 ```
-
-Deployment is described by [`../render.yaml`](../render.yaml) (service `elephant-mcp`, manual deploys). The npm package publishes from [`../.github/workflows/publish.yml`](../.github/workflows/publish.yml) on push to `main` when the version is new; `prepublishOnly` runs lint, typecheck, tests and the stdio smoke first.

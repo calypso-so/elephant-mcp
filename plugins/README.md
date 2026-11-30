@@ -4,12 +4,10 @@ Packages **Elephant by Calypso** for the ChatGPT plugin directory. Elephant is t
 
 The repository holds the profiles (one per package), their skills and assets, and a small TypeScript tool that builds each package, validates it against the review rules, and writes a reproducible ZIP.
 
-| Package | Display name | Tools | Endpoint | Ships |
-|---|---|---|---|---|
-| `elephant` | Elephant by Calypso | `elephant-ask`, `elephant-search`, `elephant-list-buckets`, `elephant-open-source` | `https://mcp.calypso.so/elephant/mcp` | First listing (read-only) |
-| `elephant-builder` | Elephant Builder by Calypso | `elephant-add-file`, `elephant-add-files`, `elephant-add-website`, `elephant-create-bucket` | `https://mcp.calypso.so/elephant/builder/mcp` | After `elephant` is approved |
-
-Both packages are at version 1.0.1. `elephant-builder` is built and validated with every change, but it is submitted only once `elephant` is approved in the directory.
+| Package | Display name | Tools | Endpoint |
+| --- | --- | --- | --- |
+| `elephant` | Elephant by Calypso | `elephant-ask`, `elephant-search`, `elephant-list-buckets`, `elephant-open-source` | `https://mcp.calypso.so/elephant/mcp` |
+| `elephant-builder` | Elephant Builder by Calypso | `elephant-add-file`, `elephant-add-files`, `elephant-add-website`, `elephant-create-bucket` | `https://mcp.calypso.so/elephant/builder/mcp` |
 
 ## Commands
 
@@ -95,15 +93,6 @@ tests/plugin/          node:test suites
 1. Edit `profiles/<p>/…` or `shared/…`. Never edit `out/`.
 2. Bump `version` in the profile's `plugin.config.json`. The directory keys updates on version and rejects a same-version resubmission.
 3. `npm test` and `npm run build -- --profile all` with 0 errors.
-4. Upload the ZIP at https://platform.openai.com/plugins ("Upload new or existing plugin", then "With MCP"); the review cases, demo URL and release notes import from the manifest. Reviewer access to the demo team goes into the portal's secure form, never into the package.
-5. After approval, tag the commit `openai-<package>-v<version>`.
-
-## Before the first submission
-
-- `https://www.calypso.so/elephant` and the support page `https://docs.calypso.so/elephant` must be live; `validate --online` fails until they are.
-- `review.demo_recording_url` for each package (a recording of the eight review prompts).
-- The review team with a demo bucket that the review cases are asked against.
-- The MCP endpoints and OAuth server must be deployed (built in `calypso-mcp-server` and `web-app-new`).
 
 ## License
 
