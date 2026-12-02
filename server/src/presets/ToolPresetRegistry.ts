@@ -2,8 +2,10 @@ import { AddFilesTool } from "../tools/AddFilesTool.js";
 import { AddFileTool } from "../tools/AddFileTool.js";
 import { AddWebsiteTool } from "../tools/AddWebsiteTool.js";
 import { AskTool } from "../tools/AskTool.js";
+import { ConnectSourceTool } from "../tools/ConnectSourceTool.js";
 import { CreateBucketTool } from "../tools/CreateBucketTool.js";
 import { ListBucketsTool } from "../tools/ListBucketsTool.js";
+import { ListConnectionsTool } from "../tools/ListConnectionsTool.js";
 import { MoveSourcesTool } from "../tools/MoveSourcesTool.js";
 import { OpenSourceTool } from "../tools/OpenSourceTool.js";
 import { RenameBucketTool } from "../tools/RenameBucketTool.js";
@@ -37,6 +39,8 @@ const elephant = new ToolPreset({
     new CreateBucketTool(),
     new RenameBucketTool(),
     new MoveSourcesTool(),
+    new ListConnectionsTool(),
+    new ConnectSourceTool(),
   ],
   hatches: true,
 });

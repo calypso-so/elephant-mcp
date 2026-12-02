@@ -1,7 +1,8 @@
 import type { KnowledgeInventorySummary } from "../calypso/KnowledgeInventory.js";
+import { BUCKETS_URL } from "../ElephantConsole.js";
 
 /** Where a person adds sources; the one link the hatch ever shows. */
-export const KNOWLEDGE_URL = "https://elephant.calypso.so/buckets";
+export const KNOWLEDGE_URL = BUCKETS_URL;
 
 /*
  * The words Elephant uses in a team's first minute: the session instructions

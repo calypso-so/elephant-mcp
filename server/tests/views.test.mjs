@@ -443,3 +443,110 @@ test("a failure keeps its code and its advice, and loses what only Calypso trace
   );
   assert.doesNotMatch(text(result), INTERNAL);
 });
+
+/**
+ * `GET /storage/connections` as it might one day answer, with what a chat
+ * must never repeat: whose account it is, the app behind the sign-in and
+ * the workspace's ids.
+ */
+const storageOverview = {
+  object: "storage_connections",
+  enabled: true,
+  team_id: "team_t1",
+  services: [
+    {
+      id: "dropbox",
+      name: "Dropbox",
+      status: "available",
+      connected: true,
+      mcp_url: "https://mcp.dropbox.com/mcp",
+      app_key: "dbx_app_key_1",
+    },
+    { id: "box", name: "Box", status: "coming_soon", connected: false },
+  ],
+  connections: [
+    {
+      id: "dropbox_ab12",
+      service: "dropbox",
+      service_name: "Dropbox",
+      status: "connected",
+      connected_at: "2026-12-01T23:40:00Z",
+      account: "owner@example.test",
+      account_label: "owner@example.test",
+      account_id: "dbid:AAD5IaTG",
+      created_by_uid: "uid_1",
+      team_id: "team_t1",
+    },
+  ],
+  request_id: "req_storage_1",
+};
+const NOT_A_CHATS =
+  /example\.test|dbid:|uid_1|team_t1|req_storage_1|app_key|mcp\.dropbox\.com/;
+
+test("elephant-list-connections names each service and connection, never the account behind it", async () => {
+  stubCalypso(() => json(storageOverview));
+  const client = await connect(ToolPresetRegistry.elephant);
+  const result = await client.callTool({
+    name: "elephant-list-connections",
+    arguments: {},
+  });
+  assert.equal(result.isError, undefined);
+  assert.deepEqual(JSON.parse(text(result)), {
+    services: [
+      { id: "dropbox", name: "Dropbox", status: "available", connected: true },
+      { id: "box", name: "Box", status: "coming_soon", connected: false },
+    ],
+    connections: [
+      {
+        id: "dropbox_ab12",
+        service: "dropbox",
+        service_name: "Dropbox",
+        status: "connected",
+        connected_at: "2026-12-01T23:40:00Z",
+      },
+    ],
+    connect_url: "https://elephant.calypso.so/connections",
+  });
+  assert.doesNotMatch(text(result), NOT_A_CHATS);
+});
+
+test("elephant-connect-source answers with the service and the link, and nothing of the account", async () => {
+  stubCalypso(() => json(storageOverview));
+  const client = await connect(ToolPresetRegistry.elephant);
+  const result = await client.callTool({
+    name: "elephant-connect-source",
+    arguments: { service: "dropbox" },
+  });
+  assert.equal(result.isError, undefined);
+  assert.deepEqual(Object.keys(JSON.parse(text(result))), [
+    "service",
+    "status",
+    "connect_url",
+    "next",
+  ]);
+  assert.doesNotMatch(text(result), NOT_A_CHATS);
+});
+
+test("a service the API describes badly is still only what the view names", async () => {
+  stubCalypso(() =>
+    json({
+      enabled: true,
+      services: [{ id: " notion ", status: "retired", connected: "yes" }, null],
+      connections: "none",
+    }),
+  );
+  const client = await connect(ToolPresetRegistry.elephant);
+  const result = await client.callTool({
+    name: "elephant-list-connections",
+    arguments: {},
+  });
+  // An unknown status is not "available", and only `true` means connected.
+  assert.deepEqual(JSON.parse(text(result)), {
+    services: [
+      { id: "notion", status: "coming_soon", connected: false },
+      { id: "", status: "coming_soon", connected: false },
+    ],
+    connections: [],
+    connect_url: "https://elephant.calypso.so/connections",
+  });
+});

@@ -1,4 +1,5 @@
 import type { GrantScopes } from "../auth/GrantScopes.js";
+import { ELEPHANT_CONSOLE_URL } from "../ElephantConsole.js";
 import type { ToolGroup } from "./ToolGroup.js";
 
 /**
@@ -15,8 +16,7 @@ import type { ToolGroup } from "./ToolGroup.js";
  * to go looking for the thing first; looking is a tool call, and the honest
  * answer needs none.
  */
-export const NEVER_DELETES =
-  "Elephant never deletes. When the user asks to delete, remove, erase or forget a source or a bucket, do not call any tool, not even to look for it: say that Elephant cannot delete and that sources and buckets are removed in the Elephant console at https://elephant.calypso.so.";
+export const NEVER_DELETES = `Elephant never deletes. When the user asks to delete, remove, erase or forget a source or a bucket, do not call any tool, not even to look for it: say that Elephant cannot delete and that sources and buckets are removed in the Elephant console at ${ELEPHANT_CONSOLE_URL}.`;
 
 /**
  * Said to every caller. A model told "limit reached" tends to try again, or
