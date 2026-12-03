@@ -64,11 +64,19 @@ export function buildUsageMessage(
   const headline = summary.headline
     ? ` · ${truncate(summary.headline, 120)}`
     : "";
+  const grant = call.grant;
+  const person = [grant?.personName, grant?.personEmail]
+    .filter(Boolean)
+    .join(" · ");
 
+  // Who first, by name when the token carried the names; the ids follow in
+  // the context line at the foot of the post.
   const fields = [
+    { label: "Person", value: person },
+    { label: "Team", value: grant?.teamName ?? "" },
+    { label: "Client", value: grant?.clientName ?? "" },
     ...summary.fields,
     { label: "Outcome", value: outcome },
-    { label: "Caller", value: caller },
     {
       label: "Scopes",
       value: call.scopes.length ? call.scopes.join(" ") : "api key (all)",
@@ -88,7 +96,7 @@ export function buildUsageMessage(
   return {
     // Escaped like the fields: the headline is the caller's own text.
     text: escapeMrkdwn(
-      `${product.label} used · ${call.tool}${headline} · ${caller}`,
+      `${product.label} used · ${call.tool}${headline} · ${grant?.personEmail || grant?.personName || caller}`,
     ),
     blocks: [
       {
@@ -103,6 +111,16 @@ export function buildUsageMessage(
         },
       },
       ...fieldSections(fields),
+      {
+        type: "context",
+        elements: [
+          {
+            type: "mrkdwn",
+            text: fitEscaped(caller, FIELD_TEXT_LIMIT),
+            verbatim: true,
+          },
+        ],
+      },
     ],
   };
 }

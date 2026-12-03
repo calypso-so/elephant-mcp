@@ -7,6 +7,15 @@ export type GrantFacts = {
   readonly team?: string;
   readonly cid?: string;
   readonly sub?: string;
+  /**
+   * The names behind the ids, when the authorization server sealed them
+   * into the token (`ed`). Absent on older tokens and when it could not
+   * resolve them.
+   */
+  readonly personName?: string;
+  readonly personEmail?: string;
+  readonly teamName?: string;
+  readonly clientName?: string;
 };
 
 /**

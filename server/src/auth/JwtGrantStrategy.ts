@@ -2,7 +2,7 @@ import { errors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from "jose";
 
 import { AuthChallenge } from "./AuthChallenge.js";
 import type { AuthStrategy } from "./AuthStrategy.js";
-import type { Credential } from "./Credential.js";
+import type { Credential, GrantFacts } from "./Credential.js";
 import type { ProtectedResource } from "./ProtectedResource.js";
 import type { TokenCipher } from "./TokenCipher.js";
 
@@ -14,6 +14,7 @@ type GrantClaims = JWTPayload & {
   cid?: string;
   scope?: string;
   ek?: string;
+  ed?: string;
 };
 
 export type JwtGrantStrategyOptions = {
@@ -86,8 +87,42 @@ export class JwtGrantStrategy implements AuthStrategy {
         team: claims.team,
         cid: claims.cid,
         sub: claims.sub,
+        ...this.names(claims.ed),
       },
     };
+  }
+
+  /**
+   * The grant's names from the sealed `ed` claim: `{n, e, t, c}` for the
+   * person's name and email, the team and the client. They only make the
+   * operator notices readable, so a claim that is missing or does not open
+   * is no reason to refuse the request.
+   */
+  private names(
+    sealed: unknown,
+  ): Pick<
+    GrantFacts,
+    "personName" | "personEmail" | "teamName" | "clientName"
+  > {
+    if (typeof sealed !== "string" || !sealed) return {};
+    try {
+      const parsed: unknown = JSON.parse(this.options.cipher.open(sealed));
+      if (!parsed || typeof parsed !== "object") return {};
+      const text = (key: string) => {
+        const value = (parsed as Record<string, unknown>)[key];
+        return typeof value === "string" && value.trim()
+          ? value.trim()
+          : undefined;
+      };
+      return {
+        personName: text("n"),
+        personEmail: text("e"),
+        teamName: text("t"),
+        clientName: text("c"),
+      };
+    } catch {
+      return {};
+    }
   }
 }
 

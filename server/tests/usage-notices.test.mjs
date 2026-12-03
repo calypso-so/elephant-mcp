@@ -45,6 +45,9 @@ const fieldsOf = (message) =>
       }),
   );
 
+const idsOf = (message) =>
+  message.blocks.find((block) => block.type === "context").elements[0].text;
+
 test("an ask posts the question, the caller and the outcome, never a result", () => {
   const message = buildUsageMessage(CALL, SERVER);
   assert.equal(
@@ -64,10 +67,55 @@ test("an ask posts the question, the caller and the outcome, never a result", ()
     Buckets: "filings",
     Depth: "fast",
     Outcome: "ok · 2.3 s",
-    Caller: "grant:g1 · team team-abc · client client-xyz · person user-123…",
     Scopes: "elephant:read elephant:write",
     Server: "1.4.0 · mcp.calypso.so",
   });
+  // Without names in the token, the ids are all there is: one small line.
+  assert.equal(
+    idsOf(message),
+    "grant:g1 · team team-abc · client client-xyz · person user-123…",
+  );
+});
+
+test("with the names in the token, the post says who, where and from what", () => {
+  const message = buildUsageMessage(
+    {
+      ...CALL,
+      grant: {
+        ...CALL.grant,
+        personName: "Ada <Lovelace>",
+        personEmail: "ada@example.com",
+        teamName: "Acme & Co",
+        clientName: "ChatGPT",
+      },
+    },
+    SERVER,
+  );
+  const fields = fieldsOf(message);
+  assert.deepEqual(Object.keys(fields).slice(0, 3), [
+    "Person",
+    "Team",
+    "Client",
+  ]);
+  assert.equal(fields.Person, "Ada &lt;Lovelace&gt; · ada@example.com");
+  assert.equal(fields.Team, "Acme &amp; Co");
+  assert.equal(fields.Client, "ChatGPT");
+  assert.equal("Caller" in fields, false);
+  assert.ok(message.text.endsWith("· ada@example.com"));
+  assert.equal(
+    idsOf(message),
+    "grant:g1 · team team-abc · client client-xyz · person user-123…",
+  );
+});
+
+test("a name without an email, or an email alone, still reads as the person", () => {
+  const of = (grant) =>
+    fieldsOf(
+      buildUsageMessage({ ...CALL, grant: { gid: "g1", ...grant } }, SERVER),
+    ).Person;
+  assert.equal(of({ personName: "Ada" }), "Ada");
+  assert.equal(of({ personEmail: "ada@example.com" }), "ada@example.com");
+  assert.equal(of({}), undefined);
 });
 
 test("every tool call is posted, the inventory tools included", () => {
@@ -211,20 +259,20 @@ test("each tool is summarised from the caller's own input keys", () => {
 });
 
 test("a raw API key caller shows the key label and no team", () => {
-  const fields = fieldsOf(
-    buildUsageMessage(
-      {
-        ...CALL,
-        principal: "key:sk-…abcd",
-        scopes: [],
-        grant: undefined,
-        outcome: "error",
-        durationMs: 120,
-      },
-      SERVER,
-    ),
+  const message = buildUsageMessage(
+    {
+      ...CALL,
+      principal: "key:sk-…abcd",
+      scopes: [],
+      grant: undefined,
+      outcome: "error",
+      durationMs: 120,
+    },
+    SERVER,
   );
-  assert.equal(fields.Caller, "key:sk-…abcd");
+  const fields = fieldsOf(message);
+  assert.equal(idsOf(message), "key:sk-…abcd");
+  assert.equal("Person" in fields, false);
   assert.equal(fields.Scopes, "api key (all)");
   assert.equal(fields.Outcome, "error · 120 ms");
 });
@@ -339,6 +387,56 @@ test("the JWT credential carries the grant's non-secret facts", async () => {
     cid: "c1",
     sub: "u1",
   });
+
+  const sign = (claims) =>
+    new SignJWT({
+      team: "t1",
+      gid: "g1",
+      cid: "c1",
+      scope: preset.scope,
+      ek: cipher.seal("sk-0123456789abcdef0123456789abcdef"),
+      ...claims,
+    })
+      .setProtectedHeader({ alg: "ES256", kid: "k1" })
+      .setIssuer("https://login.example.test")
+      .setAudience(preset.resourceUrl("https://mcp.example.test"))
+      .setSubject("u1")
+      .setIssuedAt()
+      .setExpirationTime("15m")
+      .sign(pair.privateKey);
+
+  // The sealed names ride along and are opened with the same key as `ek`.
+  const named = await strategy.authenticate(
+    await sign({
+      ed: cipher.seal(
+        JSON.stringify({
+          n: "Ada Lovelace",
+          e: "ada@example.com",
+          t: "Acme",
+          c: "ChatGPT",
+        }),
+      ),
+    }),
+    preset,
+  );
+  assert.deepEqual(named.grant, {
+    gid: "g1",
+    team: "t1",
+    cid: "c1",
+    sub: "u1",
+    personName: "Ada Lovelace",
+    personEmail: "ada@example.com",
+    teamName: "Acme",
+    clientName: "ChatGPT",
+  });
+
+  // A names claim that does not open is ignored: the request is still served.
+  const garbled = await strategy.authenticate(
+    await sign({ ed: "not-a-sealed-value" }),
+    preset,
+  );
+  assert.equal(garbled.principal, "grant:g1");
+  assert.equal(garbled.grant.personEmail, undefined);
 });
 
 const realFetch = globalThis.fetch;
