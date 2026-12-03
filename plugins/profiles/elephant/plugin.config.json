@@ -1,7 +1,7 @@
 {
   "extends": "../../shared/plugin.config.json",
   "name": "elephant",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "PDF AI for your own documents. Save PDFs, notes, contracts, manuals and web pages, then ask them a question in ChatGPT and get an answer with the source cited. Search passages, organise your buckets and check a source. It never deletes.",
   "onboardingSkill": "elephant-get-started",
   "mcp": {
@@ -75,9 +75,9 @@
       "Never deletes: you choose what it may change"
     ],
     "defaultPrompts": [
-      "What does my warranty cover, and for how long?",
-      "Save this PDF to my Research bucket",
-      "Search my documents for shipping times"
+      "Help me get started with Elephant",
+      "What do I have saved in Elephant?",
+      "Save my first PDF to Elephant"
     ]
   },
   "listing": {
