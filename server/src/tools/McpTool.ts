@@ -67,12 +67,22 @@ export abstract class McpTool<
     context: Context,
   ): Promise<ToolOutput>;
 
+  /**
+   * The whole text of a failure a product words itself, or null to keep the
+   * usual `Error: <failure> <message>`. A product overrides this for the few
+   * failures a person must act on (a plan limit, say); the default words none.
+   */
+  protected failureText(_error: unknown): string | null {
+    return null;
+  }
+
   async call(args: ToolArgs<Shape>, context: Context): Promise<CallToolResult> {
     try {
       return McpTool.result(await this.run(args, context));
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      const message = ErrorView.of(detail);
+      const worded = this.failureText(error);
+      const message = worded ?? ErrorView.of(detail);
       await context.log.event(
         "error",
         `${this.name} failed.`,
@@ -81,7 +91,9 @@ export abstract class McpTool<
       );
       return {
         isError: true,
-        content: [{ type: "text", text: `Error: ${this.failure} ${message}` }],
+        content: [
+          { type: "text", text: worded ?? `Error: ${this.failure} ${message}` },
+        ],
       };
     }
   }

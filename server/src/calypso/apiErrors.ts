@@ -60,3 +60,54 @@ function describeTypedError(error: Record<string, unknown>): string {
       : "";
   return `${code}: ${message}${details}`;
 }
+
+/**
+ * What the API itself said about a failed call, kept apart from the one-line
+ * message: its code, its own sentence, and the facts it attached.
+ */
+export type ApiErrorFacts = {
+  readonly code?: string;
+  readonly apiMessage?: string;
+  readonly details?: Readonly<Record<string, unknown>>;
+};
+
+/** The fields a plan-limit refusal states beside its message on the answer routes. */
+const INLINE_FACTS = ["plan", "limit", "used", "resets_at", "upgrade_url"];
+
+/**
+ * Reads the typed error out of a response body. The public routes send
+ * `{ error: { code, message, details } }`; the answer routes send the facts
+ * inside `error` itself, and older builds wrap the whole thing in `detail`.
+ */
+export function readApiErrorFacts(body: unknown): ApiErrorFacts {
+  const error = typedError(body);
+  if (!error) return {};
+  const code = typeof error.code === "string" ? error.code : undefined;
+  const apiMessage =
+    typeof error.message === "string" ? error.message : undefined;
+  return { code, apiMessage, details: detailsOf(error) };
+}
+
+function typedError(body: unknown): Record<string, unknown> | null {
+  if (!body || typeof body !== "object") return null;
+  const { error, detail } = body as { error?: unknown; detail?: unknown };
+  if (error && typeof error === "object") {
+    return error as Record<string, unknown>;
+  }
+  return detail && typeof detail === "object" ? typedError(detail) : null;
+}
+
+function detailsOf(
+  error: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  if (error.details && typeof error.details === "object") {
+    return error.details as Record<string, unknown>;
+  }
+  const inline = Object.fromEntries(
+    INLINE_FACTS.filter((key) => error[key] !== undefined).map((key) => [
+      key,
+      error[key],
+    ]),
+  );
+  return Object.keys(inline).length > 0 ? inline : undefined;
+}

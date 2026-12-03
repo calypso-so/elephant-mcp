@@ -18,6 +18,14 @@ import type { ToolGroup } from "./ToolGroup.js";
 export const NEVER_DELETES =
   "Elephant never deletes. When the user asks to delete, remove, erase or forget a source or a bucket, do not call any tool, not even to look for it: say that Elephant cannot delete and that sources and buckets are removed in the Elephant console at https://elephant.calypso.so.";
 
+/**
+ * Said to every caller. A model told "limit reached" tends to try again, or
+ * to answer from what it knows; neither helps the person, and the second
+ * passes for an answer from their sources.
+ */
+export const PLAN_LIMIT_REACHED =
+  "When a tool says the plan's limit is reached, tell the user what it says and give them the upgrade link exactly as written. Do not retry, and do not answer from general knowledge instead.";
+
 export const PresetInstructions = {
   compose(
     about: string,
@@ -42,6 +50,7 @@ export const PresetInstructions = {
       lines.push("It only reads: it cannot add, change or delete knowledge.");
     }
     lines.push(NEVER_DELETES);
+    lines.push(PLAN_LIMIT_REACHED);
     return lines.join(" ");
   },
 };

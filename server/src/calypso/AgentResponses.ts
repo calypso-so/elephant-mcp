@@ -8,6 +8,8 @@ import type {
 import { AnswerDepth } from "./AnswerDepth.js";
 import { AnswerDiagnostics } from "./AnswerDiagnostics.js";
 import { AnswerSources } from "./AnswerSources.js";
+import { readApiErrorFacts } from "./apiErrors.js";
+import { CalypsoApiError } from "./CalypsoApiClient.js";
 import { type CalypsoApiConfig, requireApiKey } from "./CalypsoApiConfig.js";
 
 export type AgentQuestion = {
@@ -69,12 +71,29 @@ export class AgentResponses {
   }
 
   async ask(question: AgentQuestion): Promise<AgentAnswer> {
-    const stream = await this.openai().responses.create(
-      AgentResponses.requestFor(
-        question,
-      ) as unknown as ResponseCreateParamsStreaming,
-    );
-    return AgentResponses.collect(stream);
+    try {
+      const stream = await this.openai().responses.create(
+        AgentResponses.requestFor(
+          question,
+        ) as unknown as ResponseCreateParamsStreaming,
+      );
+      return await AgentResponses.collect(stream);
+    } catch (error) {
+      throw AgentResponses.typed(error);
+    }
+  }
+
+  /**
+   * A refusal the API typed and attached facts to (a plan limit) becomes the
+   * same error the rest of the API throws, so one place can word it. Every
+   * other failure is thrown exactly as the SDK raised it.
+   */
+  private static typed(error: unknown): unknown {
+    if (!(error instanceof OpenAI.APIError)) return error;
+    if (typeof error.status !== "number") return error;
+    const facts = readApiErrorFacts({ error: error.error });
+    if (!facts.code || !facts.details) return error;
+    return new CalypsoApiError(error.status, error.message, facts);
   }
 
   // Built on first use: the SDK refuses to construct without a key, and that

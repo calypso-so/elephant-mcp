@@ -1,3 +1,4 @@
+import { PlanLimitView } from "../views/PlanLimitView.js";
 import { type InputShape, McpTool } from "./McpTool.js";
 import type { ToolContext } from "./ToolContext.js";
 
@@ -12,4 +13,12 @@ export type { InputShape, ToolArgs, ToolOutput } from "./McpTool.js";
  */
 export abstract class ElephantTool<
   Shape extends InputShape = InputShape,
-> extends McpTool<ToolContext, Shape> {}
+> extends McpTool<ToolContext, Shape> {
+  /**
+   * A plan limit is not a fault to report with a status and a code: it is a
+   * sentence for the person, with the date it ends and the link to upgrade.
+   */
+  protected override failureText(error: unknown): string | null {
+    return PlanLimitView.of(error);
+  }
+}

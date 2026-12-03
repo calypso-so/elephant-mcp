@@ -1,4 +1,9 @@
-import { formatApiError, readResponseBody } from "./apiErrors.js";
+import {
+  type ApiErrorFacts,
+  formatApiError,
+  readApiErrorFacts,
+  readResponseBody,
+} from "./apiErrors.js";
 import { type CalypsoApiConfig, requireApiKey } from "./CalypsoApiConfig.js";
 
 export type CalypsoRequest = {
@@ -40,6 +45,7 @@ export class CalypsoApiClient {
       throw new CalypsoApiError(
         response.status,
         formatApiError(response.status, body),
+        readApiErrorFacts(body),
       );
     }
     return body as T;
@@ -56,13 +62,26 @@ export class CalypsoApiClient {
   }
 }
 
-/** A non-2xx answer from the Calypso API, with its status kept for callers that branch on it. */
+/**
+ * A non-2xx answer from the Calypso API, with its status kept for callers
+ * that branch on it. When the API typed its error, the code, its own sentence
+ * and the facts it attached are kept too; the message is the one line it has
+ * always been.
+ */
 export class CalypsoApiError extends Error {
+  readonly code?: string;
+  readonly apiMessage?: string;
+  readonly details?: Readonly<Record<string, unknown>>;
+
   constructor(
     readonly status: number,
     message: string,
+    facts: ApiErrorFacts = {},
   ) {
     super(message);
     this.name = "CalypsoApiError";
+    this.code = facts.code;
+    this.apiMessage = facts.apiMessage;
+    this.details = facts.details;
   }
 }
