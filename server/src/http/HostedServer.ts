@@ -49,7 +49,7 @@ export function composeHostedServer(
   const catalogs = new ModelCatalogCache();
   const inventories = new KnowledgeInventoryCache();
   const limiter = new RateLimiter(config.requestsPerMinute);
-  // One channel hears every noticed tool call; without a webhook nobody does.
+  // One channel hears every tool call; without a webhook nobody does.
   const notices: UsageNotices = config.slackWebhookUrl
     ? new SlackUsageNotices(config.slackWebhookUrl, {
         version: packageInfo.version,

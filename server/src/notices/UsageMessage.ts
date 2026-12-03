@@ -1,55 +1,69 @@
 import type { ToolCall } from "./UsageNotices.js";
 
-/**
- * The tools worth a line in the operator channel: the ones that carry a
- * question or change knowledge. The two inventory tools clients call on
- * their own (`elephant-list-buckets`, `elephant-open-source`) stay quiet.
- */
-export const NOTICED_TOOLS: ReadonlySet<string> = new Set([
-  "elephant-ask",
-  "elephant-search",
-  "elephant-add-file",
-  "elephant-add-files",
-  "elephant-add-website",
-  "elephant-create-bucket",
-  "elephant-rename-bucket",
-  "elephant-move-sources",
-]);
-
 export type SlackMessage = {
   text: string;
   blocks: Record<string, unknown>[];
 };
 
+/** How a post names the product whose server was called. */
+export type ProductWording = {
+  readonly label: string;
+  readonly emoji: string;
+};
+
 export type ServerIdentity = {
   readonly version: string;
   readonly publicBaseUrl: string;
+  /** Defaults to Elephant; another Calypso server names itself here. */
+  readonly product?: ProductWording;
 };
 
+export type UsageField = { label: string; value: string };
+
+/** What a post says about a call's input: a few words for the fallback text, and its fields. */
+export type UsageSummary = { headline: string; fields: UsageField[] };
+
+/**
+ * A server's own reading of its tools' inputs. Returns null for a tool it
+ * does not describe, which then gets the built-in or the generic summary.
+ */
+export type ToolSummarizer = (
+  tool: string,
+  args: unknown,
+) => UsageSummary | null;
+
+const ELEPHANT: ProductWording = { label: "Elephant", emoji: "🐘" };
 const TEXT_LIMIT = 500;
 /** Slack's limit for one section field: label, newline and escaped value together. */
 const FIELD_TEXT_LIMIT = 2000;
+/** How many of a tool's inputs the generic summary shows. */
+const GENERIC_FIELD_LIMIT = 6;
 
 /**
- * Builds the Slack post for one call, or null when the tool is not noticed.
- * Only the caller's own input and a status leave the server: nothing from
- * the tool's result or from the Calypso API is included (the same rule the
- * tools' views follow).
+ * Builds the Slack post for one tool call. Every call is posted, whatever
+ * the tool. Only the caller's own input and a status leave the server:
+ * nothing from the tool's result or from the Calypso API is included (the
+ * same rule the tools' views follow).
  */
 export function buildUsageMessage(
   call: ToolCall,
   server: ServerIdentity,
   dropped = 0,
-): SlackMessage | null {
-  if (!NOTICED_TOOLS.has(call.tool)) return null;
-
-  const summary = summarizeArgs(call.tool, call.args);
+  summarize?: ToolSummarizer,
+): SlackMessage {
+  const product = server.product ?? ELEPHANT;
+  const summary =
+    summarize?.(call.tool, call.args) ??
+    summarizeElephantArgs(call.tool, call.args) ??
+    summarizeAnyArgs(call.args);
   const outcome =
     call.outcome === "ok"
       ? `ok · ${formatDuration(call.durationMs)}`
       : `error · ${formatDuration(call.durationMs)}`;
   const caller = describeCaller(call);
-  const headline = summary.headline ? ` · ${summary.headline}` : "";
+  const headline = summary.headline
+    ? ` · ${truncate(summary.headline, 120)}`
+    : "";
 
   const fields = [
     ...summary.fields,
@@ -73,13 +87,18 @@ export function buildUsageMessage(
 
   return {
     // Escaped like the fields: the headline is the caller's own text.
-    text: escapeMrkdwn(`Elephant used · ${call.tool}${headline} · ${caller}`),
+    text: escapeMrkdwn(
+      `${product.label} used · ${call.tool}${headline} · ${caller}`,
+    ),
     blocks: [
       {
         type: "header",
         text: {
           type: "plain_text",
-          text: truncate(`🐘 Elephant used · ${call.tool}`, 150),
+          text: truncate(
+            `${product.emoji} ${product.label} used · ${call.tool}`,
+            150,
+          ),
           emoji: true,
         },
       },
@@ -88,12 +107,13 @@ export function buildUsageMessage(
   };
 }
 
-type Field = { label: string; value: string };
+type Field = UsageField;
 
-function summarizeArgs(
+/** Elephant's own tools, each read from the input keys it declares. */
+function summarizeElephantArgs(
   tool: string,
   args: unknown,
-): { headline: string; fields: Field[] } {
+): UsageSummary | null {
   const input = isRecord(args) ? args : {};
   const text = (key: string) => asString(input[key]);
   const list = (key: string) => asStringList(input[key]);
@@ -101,6 +121,22 @@ function summarizeArgs(
   let headline = "";
 
   switch (tool) {
+    case "elephant-list-buckets": {
+      fields.push({
+        label: "Sources named",
+        value: input.includeSources === false ? "no" : "yes",
+      });
+      fields.push({
+        label: "Archived",
+        value: input.includeArchived === true ? "included" : "",
+      });
+      break;
+    }
+    case "elephant-open-source": {
+      headline = text("fileId");
+      fields.push({ label: "Source", value: headline });
+      break;
+    }
     case "elephant-ask": {
       headline = text("prompt");
       fields.push({ label: "Question", value: quote(headline) });
@@ -165,10 +201,35 @@ function summarizeArgs(
       break;
     }
     default:
-      break;
+      return null;
   }
 
-  return { headline: truncate(headline, 120), fields };
+  return { headline, fields };
+}
+
+/**
+ * A tool nobody described: its top-level inputs as the caller gave them, so
+ * a new tool is posted the day it ships. Text and numbers are shown, lists
+ * as a count, anything nested by its name only.
+ */
+function summarizeAnyArgs(args: unknown): UsageSummary {
+  const input = isRecord(args) ? args : {};
+  const fields: Field[] = [];
+  let headline = "";
+  for (const [key, value] of Object.entries(input)) {
+    if (fields.length >= GENERIC_FIELD_LIMIT) break;
+    let shown = "";
+    if (typeof value === "string") shown = value;
+    else if (typeof value === "number" || typeof value === "boolean") {
+      shown = String(value);
+    } else if (Array.isArray(value)) {
+      shown = `${value.length} item${value.length === 1 ? "" : "s"}`;
+    } else if (isRecord(value)) shown = "(object)";
+    if (!shown) continue;
+    if (!headline && typeof value === "string") headline = value;
+    fields.push({ label: key, value: shown });
+  }
+  return { headline, fields };
 }
 
 /** The destination as the caller named it: `bucket`, `bucketSlugs` or `bucketIds` (schemaParts). */
@@ -208,6 +269,9 @@ function fieldSections(fields: Field[]): Record<string, unknown>[] {
               truncate(field.value, TEXT_LIMIT),
               FIELD_TEXT_LIMIT - label.length,
             ),
+          // Keeps Slack from turning a bare `@everyone` in the caller's own
+          // text into a broadcast; escaping covers the explicit `<…>` form.
+          verbatim: true,
         };
       }),
     });

@@ -11,10 +11,7 @@ import { TokenCipher } from "../dist/auth/TokenCipher.js";
 import { createElephantMcpServer } from "../dist/ElephantMcpServer.js";
 import { PostBudget } from "../dist/notices/PostBudget.js";
 import { SlackUsageNotices } from "../dist/notices/SlackUsageNotices.js";
-import {
-  buildUsageMessage,
-  NOTICED_TOOLS,
-} from "../dist/notices/UsageMessage.js";
+import { buildUsageMessage } from "../dist/notices/UsageMessage.js";
 import { ToolPresetRegistry } from "../dist/presets/ToolPresetRegistry.js";
 
 const SERVER = { version: "1.4.0", publicBaseUrl: "https://mcp.calypso.so" };
@@ -73,28 +70,84 @@ test("an ask posts the question, the caller and the outcome, never a result", ()
   });
 });
 
-test("the inventory tools post nothing; every knowledge-changing tool does", () => {
-  assert.equal(
-    buildUsageMessage({ ...CALL, tool: "elephant-list-buckets" }, SERVER),
-    null,
+test("every tool call is posted, the inventory tools included", () => {
+  const listed = buildUsageMessage(
+    { ...CALL, tool: "elephant-list-buckets", args: { includeArchived: true } },
+    SERVER,
   );
   assert.equal(
-    buildUsageMessage({ ...CALL, tool: "elephant-open-source" }, SERVER),
-    null,
+    listed.blocks[0].text.text,
+    "🐘 Elephant used · elephant-list-buckets",
   );
-  assert.deepEqual(
-    [...NOTICED_TOOLS],
-    [
-      "elephant-ask",
-      "elephant-search",
-      "elephant-add-file",
-      "elephant-add-files",
-      "elephant-add-website",
-      "elephant-create-bucket",
-      "elephant-rename-bucket",
-      "elephant-move-sources",
-    ],
+  assert.equal(fieldsOf(listed)["Sources named"], "yes");
+  assert.equal(fieldsOf(listed).Archived, "included");
+
+  const opened = buildUsageMessage(
+    { ...CALL, tool: "elephant-open-source", args: { fileId: "file_123" } },
+    SERVER,
   );
+  assert.equal(fieldsOf(opened).Source, "file_123");
+  assert.ok(opened.text.startsWith("Elephant used · elephant-open-source"));
+});
+
+test("a tool nobody described is posted from its own top-level inputs", () => {
+  const message = buildUsageMessage(
+    {
+      ...CALL,
+      tool: "elephant-brand-new",
+      args: {
+        connection: "dropbox",
+        limit: 5,
+        dryRun: true,
+        ids: ["a", "b"],
+        nested: { secret: "never shown" },
+        empty: "",
+      },
+    },
+    SERVER,
+  );
+  const fields = fieldsOf(message);
+  assert.equal(fields.connection, "dropbox");
+  assert.equal(fields.limit, "5");
+  assert.equal(fields.dryRun, "true");
+  assert.equal(fields.ids, "2 items");
+  assert.equal(fields.nested, "(object)");
+  assert.equal("empty" in fields, false);
+  assert.equal(JSON.stringify(message).includes("never shown"), false);
+  assert.ok(
+    message.text.startsWith("Elephant used · elephant-brand-new · dropbox"),
+  );
+});
+
+test("another Calypso server names itself and reads its own tools' inputs", () => {
+  const message = buildUsageMessage(
+    { ...CALL, tool: "whatsapp-find-chat", args: { query: "Ana" } },
+    { ...SERVER, product: { label: "WhatsApp Agent", emoji: "💬" } },
+    0,
+    (tool, args) =>
+      tool === "whatsapp-find-chat"
+        ? {
+            headline: args.query,
+            fields: [{ label: "Search", value: args.query }],
+          }
+        : null,
+  );
+  assert.equal(
+    message.blocks[0].text.text,
+    "💬 WhatsApp Agent used · whatsapp-find-chat",
+  );
+  assert.ok(
+    message.text.startsWith("WhatsApp Agent used · whatsapp-find-chat · Ana"),
+  );
+  assert.equal(fieldsOf(message).Search, "Ana");
+  // A tool the summarizer passes on still gets the generic reading.
+  const other = buildUsageMessage(
+    { ...CALL, tool: "whatsapp-overview", args: { board: "sales" } },
+    { ...SERVER, product: { label: "WhatsApp Agent", emoji: "💬" } },
+    0,
+    () => null,
+  );
+  assert.equal(fieldsOf(other).board, "sales");
 });
 
 test("each tool is summarised from the caller's own input keys", () => {
@@ -199,17 +252,19 @@ test("SlackUsageNotices posts with a timeout and turns a failure into one warnin
   const notices = new SlackUsageNotices(
     "https://hooks.slack.test/T/B/x",
     SERVER,
-    new PostBudget(60, () => 0),
-    async (url, message, timeoutMs) => {
-      posts.push({ url, message, timeoutMs });
-      if (posts.length === 2) throw new Error("Slack answered 500");
+    {
+      budget: new PostBudget(60, () => 0),
+      post: async (url, message, timeoutMs) => {
+        posts.push({ url, message, timeoutMs });
+        if (posts.length === 2) throw new Error("Slack answered 500");
+      },
+      warn: (line) => warnings.push(JSON.parse(line)),
     },
-    (line) => warnings.push(JSON.parse(line)),
   );
   await notices.send(CALL);
   await notices.send(CALL);
   await notices.send({ ...CALL, tool: "elephant-list-buckets" });
-  assert.equal(posts.length, 2);
+  assert.equal(posts.length, 3);
   assert.equal(posts[0].url, "https://hooks.slack.test/T/B/x");
   assert.equal(posts[0].timeoutMs, 3000);
   assert.equal(
@@ -227,6 +282,26 @@ test("SlackUsageNotices posts with a timeout and turns a failure into one warnin
   ]);
   // toolCalled never throws and never returns a promise to wait on.
   assert.equal(notices.toolCalled(CALL), undefined);
+});
+
+test("a summarizer that throws costs one warning, never the call", async () => {
+  const warnings = [];
+  const posts = [];
+  const notices = new SlackUsageNotices(
+    "https://hooks.slack.test/T/B/x",
+    SERVER,
+    {
+      post: async (...args) => posts.push(args),
+      warn: (line) => warnings.push(JSON.parse(line)),
+      summarize: () => {
+        throw new Error("bad summary");
+      },
+    },
+  );
+  await notices.send(CALL);
+  assert.equal(posts.length, 0);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].error, "bad summary");
 });
 
 test("the JWT credential carries the grant's non-secret facts", async () => {
@@ -271,7 +346,7 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-test("a tool call on the server is reported once it has its result, and a quiet tool is not", async () => {
+test("every tool call on the server is reported once it has its result", async () => {
   globalThis.fetch = async (url) => {
     if (String(url).includes("/knowledge/buckets")) {
       return new Response(
