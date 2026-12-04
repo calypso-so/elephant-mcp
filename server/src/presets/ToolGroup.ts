@@ -30,6 +30,18 @@ export class ToolGroup {
     cannot: "rename buckets or move sources",
   });
 
+  /**
+   * Seeing which storage services can be connected, and getting the link to
+   * connect one. Changes nothing: the sign-in happens in the console. A
+   * session without it is told nothing, since nothing was taken away.
+   */
+  static readonly connect = new ToolGroup({
+    id: "connect",
+    scope: "elephant:connect",
+    can: "list the storage services the team can connect and give the user the link to connect one in the Elephant console. It never takes a password, a key or a code: connecting always happens in the console",
+    cannot: "",
+  });
+
   readonly id: string;
   /** OAuth scope a grant must carry for this group's tools. */
   readonly scope: string;

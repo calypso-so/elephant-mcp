@@ -76,6 +76,8 @@ const ADD_TOOLS = [
   "elephant-create-bucket",
 ];
 const ORGANISE_TOOLS = ["elephant-rename-bucket", "elephant-move-sources"];
+// Reads what can be connected and hands over a link: it changes nothing.
+const CONNECT_TOOLS = ["elephant-list-connections", "elephant-connect-source"];
 
 test("a caller who only allowed reading sees the four reading tools", async () => {
   const client = await connect(ToolPresetRegistry.elephant, ["elephant:read"]);
@@ -141,7 +143,9 @@ test("each consent adds its own tools and its own instructions", async () => {
   assert.match(everything.getInstructions() ?? "", /Elephant never deletes/);
   // Nothing in this release deletes. Only a rename is destructive, because it
   // overwrites the bucket's name and description; only the reading tools may
-  // claim to be read-only.
+  // claim to be read-only. This caller did not allow connecting, so the two
+  // connection tools are not here and nothing is said about them.
+  assert.doesNotMatch(everything.getInstructions() ?? "", /storage services/);
   for (const tool of tools) {
     assert.equal(
       tool.annotations?.destructiveHint,
@@ -156,10 +160,63 @@ test("each consent adds its own tools and its own instructions", async () => {
   }
 });
 
+test("allowing connections adds the two connection tools, which only read", async () => {
+  const client = await connect(ToolPresetRegistry.elephant, [
+    "elephant:read",
+    "elephant:connect",
+  ]);
+  const { tools } = await client.listTools();
+  assert.deepEqual(
+    tools.map((tool) => tool.name),
+    [...READ_TOOLS, ...CONNECT_TOOLS],
+  );
+  for (const tool of tools) {
+    assert.equal(tool.annotations?.readOnlyHint, true, tool.name);
+    assert.equal(tool.annotations?.destructiveHint, false, tool.name);
+    assert.equal(tool.annotations?.openWorldHint, false, tool.name);
+  }
+  const instructions = client.getInstructions() ?? "";
+  assert.match(instructions, /It can list the storage services/);
+  assert.match(instructions, /never takes a password, a key or a code/);
+  assert.match(instructions, /connecting always happens in the console/);
+  // Neither tool has an input that could carry a secret.
+  const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]));
+  assert.deepEqual(
+    Object.keys(byName["elephant-list-connections"].inputSchema.properties),
+    [],
+  );
+  assert.deepEqual(
+    Object.keys(byName["elephant-connect-source"].inputSchema.properties),
+    ["service"],
+  );
+  assert.match(
+    byName["elephant-connect-source"].description,
+    /never asks for and never accepts a password, a key or a code/,
+  );
+});
+
 test("an API key is offered every tool: the API decides what it may do", async () => {
   const client = await connect(ToolPresetRegistry.elephant);
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 10);
+  assert.equal(tools.length, 12);
+  assert.deepEqual(
+    tools.map((tool) => tool.name),
+    [...READ_TOOLS, ...ADD_TOOLS, ...ORGANISE_TOOLS, ...CONNECT_TOOLS],
+  );
+  // Only the reading tools and the two connection tools may claim to be
+  // read-only; nothing but a rename is destructive.
+  for (const tool of tools) {
+    assert.equal(
+      tool.annotations?.readOnlyHint,
+      READ_TOOLS.includes(tool.name) || CONNECT_TOOLS.includes(tool.name),
+      tool.name,
+    );
+    assert.equal(
+      tool.annotations?.destructiveHint,
+      tool.name === "elephant-rename-bucket",
+      tool.name,
+    );
+  }
   assert.equal(client.getServerVersion().name, "elephant");
   assert.match(
     client.getInstructions() ?? "",
@@ -643,6 +700,164 @@ test("elephant-list-buckets calls the bucket endpoint with the caller's key", as
     new Headers(calls[0].init.headers).get("Authorization"),
     "Bearer sk-test",
   );
+});
+
+const STORAGE = {
+  object: "storage_connections",
+  enabled: true,
+  services: [
+    { id: "dropbox", name: "Dropbox", status: "available", connected: false },
+    {
+      id: "google-drive",
+      name: "Google Drive",
+      status: "coming_soon",
+      connected: false,
+    },
+  ],
+  connections: [],
+  request_id: "req_x",
+};
+
+async function connectSource(overview, service) {
+  const calls = stubCalypso(() => json(overview));
+  const client = await connect(ToolPresetRegistry.elephant);
+  const result = await client.callTool({
+    name: "elephant-connect-source",
+    arguments: { service },
+  });
+  return { calls, result };
+}
+
+test("elephant-list-connections reads the overview with the caller's key", async () => {
+  const calls = stubCalypso(() => json(STORAGE));
+  const client = await connect(ToolPresetRegistry.elephant);
+  const result = await client.callTool({
+    name: "elephant-list-connections",
+    arguments: {},
+  });
+  assert.equal(result.isError, undefined);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, `${API_BASE}/storage/connections`);
+  assert.equal(calls[0].init.method, "GET");
+  assert.equal(
+    new Headers(calls[0].init.headers).get("Authorization"),
+    "Bearer sk-test",
+  );
+  assert.deepEqual(JSON.parse(text(result)), {
+    services: [
+      { id: "dropbox", name: "Dropbox", status: "available", connected: false },
+      {
+        id: "google-drive",
+        name: "Google Drive",
+        status: "coming_soon",
+        connected: false,
+      },
+    ],
+    connections: [],
+    connect_url: "https://elephant.calypso.so/connections",
+  });
+});
+
+test("elephant-connect-source hands over the console link for an available service", async () => {
+  // However the user wrote it: the name, in any case.
+  const { calls, result } = await connectSource(STORAGE, "DropBox");
+  assert.equal(result.isError, undefined);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].init.method, "GET");
+  assert.deepEqual(JSON.parse(text(result)), {
+    service: {
+      id: "dropbox",
+      name: "Dropbox",
+      status: "available",
+      connected: false,
+    },
+    status: "available",
+    connect_url: "https://elephant.calypso.so/connections?connect=dropbox",
+    next: "Open the link, sign in to Dropbox and pick the files to import. Nothing is connected until you finish there.",
+  });
+});
+
+test("elephant-connect-source says so when the service is already connected", async () => {
+  const { result } = await connectSource(
+    {
+      ...STORAGE,
+      services: [
+        {
+          id: "dropbox",
+          name: "Dropbox",
+          status: "available",
+          connected: true,
+        },
+      ],
+      connections: [
+        {
+          id: "dropbox_ab12",
+          service: "dropbox",
+          service_name: "Dropbox",
+          status: "connected",
+          connected_at: "2026-12-01T23:40:00Z",
+        },
+      ],
+    },
+    "dropbox",
+  );
+  const answer = JSON.parse(text(result));
+  assert.equal(answer.status, "connected");
+  assert.equal(answer.connect_url, "https://elephant.calypso.so/connections");
+  assert.match(answer.next, /Dropbox is already connected/);
+});
+
+test("elephant-connect-source gives no link for a service that is coming soon", async () => {
+  // By name with a space, where the id has a dash.
+  const { result } = await connectSource(STORAGE, "google drive");
+  assert.equal(result.isError, undefined);
+  const answer = JSON.parse(text(result));
+  assert.equal(answer.status, "coming_soon");
+  assert.equal(answer.service.id, "google-drive");
+  assert.equal("connect_url" in answer, false);
+  assert.match(answer.next, /Google Drive cannot be connected yet/);
+});
+
+test("elephant-connect-source refuses a service it does not know, naming what is available", async () => {
+  const { result } = await connectSource(STORAGE, "floppy disk");
+  assert.equal(result.isError, true);
+  assert.match(text(result), /^Error: Getting the connection link failed\./);
+  assert.match(text(result), /Available now: Dropbox\./);
+  assert.doesNotMatch(text(result), /https:\/\//);
+});
+
+test("while connections are switched off, nothing can be connected", async () => {
+  const off = {
+    ...STORAGE,
+    enabled: false,
+    services: [
+      { id: "dropbox", name: "Dropbox", status: "available", connected: true },
+    ],
+    connections: [{ id: "dropbox_ab12", service: "dropbox" }],
+  };
+  const { result } = await connectSource(off, "dropbox");
+  const answer = JSON.parse(text(result));
+  assert.equal(answer.status, "coming_soon");
+  assert.equal(answer.service.connected, false);
+  assert.equal("connect_url" in answer, false);
+
+  stubCalypso(() => json(off));
+  const client = await connect(ToolPresetRegistry.elephant);
+  const listed = JSON.parse(
+    text(
+      await client.callTool({
+        name: "elephant-list-connections",
+        arguments: {},
+      }),
+    ),
+  );
+  assert.deepEqual(listed.services, [
+    { id: "dropbox", name: "Dropbox", status: "coming_soon", connected: false },
+  ]);
+  assert.deepEqual(listed.connections, []);
+
+  const { result: none } = await connectSource(off, "floppy disk");
+  assert.match(text(none), /none is available to connect yet/);
 });
 
 function sseOf(completed, text = "Returns within 30 days.") {

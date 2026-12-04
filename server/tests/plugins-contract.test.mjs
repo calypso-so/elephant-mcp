@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { ToolGroup } from "../dist/presets/ToolGroup.js";
 import { ToolPresetRegistry } from "../dist/presets/ToolPresetRegistry.js";
 
 /**
@@ -28,9 +29,15 @@ for (const preset of ToolPresetRegistry.all()) {
     );
     assert.equal(config.mcp.url, preset.resourceUrl(PUBLIC_BASE_URL));
     assert.equal(config.mcp.serverName, preset.serverName);
+    // The plugin does not ask for `elephant:connect`, so the package, as
+    // submitted for review, does not declare the two connection tools.
+    // Everything else must match one for one.
+    const declared = preset.tools.filter(
+      (tool) => tool.group !== ToolGroup.connect,
+    );
     assert.deepEqual(
       config.mcp.tools.map((tool) => [tool.name, tool.title]),
-      preset.tools.map((tool) => [tool.name, tool.title]),
+      declared.map((tool) => [tool.name, tool.title]),
     );
   });
 }
