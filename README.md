@@ -124,7 +124,7 @@ Save a file once, ask it any time, from whichever AI you already use. Elephant s
 
 <a href="https://chatgpt.com/plugins/plugin_asdk_app_6afcc7102b508191b4a5d134d6d70bfc"><img src="https://img.shields.io/badge/Install_in_ChatGPT-171611?style=for-the-badge" alt="Install Elephant in ChatGPT"></a>
 
-<sub>Needs an Elephant account. It never deletes your files.</sub>
+<sub>Needs an Elephant account, free to start: 100 answers a month and 50 MB, no card. It never deletes your files.</sub>
 
 </div>
 
@@ -172,7 +172,7 @@ CALYPSO_API_KEY=sk-… npx -y @calypsohq/elephant-mcp-server
 
 Locally it publishes all ten tools, since the key is yours and the Calypso API decides what it may do. `--preset elephant` keeps it read-only; `--preset elephant-builder` keeps only the add tools. `CALYPSO_API_BASE_URL` points it at another Calypso API.
 
-<sub>Needs an Elephant account: sign up at [elephant.calypso.so](https://elephant.calypso.so). Nothing saved in it yet? Elephant will tell you, and show you the first step — see [First minute](#first-minute).</sub>
+<sub>Needs an Elephant account: sign up free at [elephant.calypso.so](https://elephant.calypso.so) (100 answers a month and 50 MB, no card). Nothing saved in it yet? Elephant will tell you, and show you the first step — see [First minute](#first-minute).</sub>
 
 ## Pick your server
 
