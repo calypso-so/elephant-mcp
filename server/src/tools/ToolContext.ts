@@ -6,13 +6,15 @@ import type { ToolLogger } from "./ToolLogger.js";
 
 /**
  * Everything a tool needs for one request: the Calypso API as the caller,
- * the caller's agents, what the team has in Elephant, a logger, and the
+ * the caller's agents, what the user has in Elephant, a logger, and the
  * operator notices told after each call.
  *
  * Built per request from the caller's credential, so a tool can never reach
  * another caller's key or data.
  */
 export type ToolContext = {
+  /** Whether this connection may save: decides where the hatch sends a first source. */
+  readonly canAdd?: boolean;
   readonly api: CalypsoApi;
   readonly agents: AgentCatalog;
   readonly inventory: KnowledgeInventory;

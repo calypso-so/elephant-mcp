@@ -42,7 +42,7 @@ export class AddWebsiteTool extends ElephantTool<typeof inputSchema> {
     "Adds a web page to knowledge buckets so Elephant can answer from it. Calypso reads the page and writes its title, summary and tags.",
     "",
     "Use it when the user shares a link and wants Elephant to remember it.",
-    "Adding a page the team already has is refused as `website_url_exists`, unless the same `idempotencyKey` is sent again.",
+    "Adding a page that is already saved is refused as `website_url_exists`, unless the same `idempotencyKey` is sent again.",
   ].join("\n");
   readonly inputSchema = inputSchema;
   readonly group = ToolGroup.add;

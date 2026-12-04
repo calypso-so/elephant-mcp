@@ -93,8 +93,26 @@ test("instructions: the preset's text when unknown, the hatch when empty, a citi
 
 test("the card: three steps and one link for an empty team, a tour with live counts otherwise", () => {
   const hatch = hatchingCard(EMPTY);
-  assert.match(hatch, /Elephant is connected/);
+  assert.match(hatch, /I'm connected to your knowledge/);
   assert.match(hatch, /1\. \*\*Add a first source\*\*/);
+  // A read-only connection is sent to the console; one that may save adds here.
+  assert.doesNotMatch(hatch, /attach a PDF/);
+  assert.match(hatchingCard(EMPTY, true), /attach a PDF or paste a link here/);
+  assert.match(hatchingCard(EMPTY, true), /ask for a new bucket/);
+  assert.equal(
+    (hatchingCard(EMPTY, true).match(/https?:\/\//g) ?? []).length,
+    1,
+  );
+  // One person's knowledge or a company's: no "team", and no company but Elephant.
+  for (const text of [
+    hatch,
+    hatchingCard(EMPTY, true),
+    hatchingCard(FILLED),
+    hatchingInstructions("x", EMPTY),
+  ]) {
+    const words = text.replaceAll("elephant.calypso.so", "");
+    assert.doesNotMatch(words, /\bteam\b|calypso|\bour\b|\bwe\b/i, text);
+  }
   assert.match(hatch, /2\. \*\*Wait for "ready"\*\*/);
   assert.match(hatch, /3\. \*\*Trust, then verify\*\*/);
   assert.equal((hatch.match(/https?:\/\//g) ?? []).length, 1, "one link");
@@ -105,13 +123,15 @@ test("the card: three steps and one link for an empty team, a tour with live cou
     "unknown reads as empty for the card",
   );
   assert.equal(emptyKnowledgeAnswer(), hatch);
+  assert.equal(emptyKnowledgeAnswer(true), hatchingCard(EMPTY, true));
 
   const tour = hatchingCard(FILLED);
   assert.match(tour, /2 buckets, 41 sources ready/);
-  assert.match(tour, /What do we have in Policies\?/);
+  assert.match(tour, /I'm connected to your knowledge/);
+  assert.match(tour, /What do I have in Policies\?/);
   assert.doesNotMatch(tour, /Add a first source/);
   assert.deepEqual(hatchingExamples(FILLED).length, 3);
-  assert.equal(hatchingExamples(EMPTY)[0], "What does our refund policy say?");
+  assert.equal(hatchingExamples(EMPTY)[0], "What does the refund policy say?");
 });
 
 // --- the facts ---------------------------------------------------------------
@@ -224,10 +244,10 @@ test("initialize carries the empty-team instructions when the inventory is empty
   const empty = await connect(ToolPresetRegistry.elephant, EMPTY);
   assert.match(empty.getInstructions() ?? "", /nothing in it yet/);
   const filled = await connect(ToolPresetRegistry.elephant, FILLED);
-  assert.match(filled.getInstructions() ?? "", /^Elephant by Calypso answers/);
+  assert.match(filled.getInstructions() ?? "", /^Elephant answers/);
   assert.match(filled.getInstructions() ?? "", /elephant-open-source/);
   const unknown = await connect(ToolPresetRegistry.elephant, null);
-  assert.match(unknown.getInstructions() ?? "", /^Elephant by Calypso answers/);
+  assert.match(unknown.getInstructions() ?? "", /^Elephant answers/);
   assert.doesNotMatch(unknown.getInstructions() ?? "", /elephant-open-source/);
 });
 

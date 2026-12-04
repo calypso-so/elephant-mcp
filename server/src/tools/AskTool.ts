@@ -35,7 +35,7 @@ const inputSchema = {
     .string()
     .optional()
     .describe(
-      "Optional id of one of the team's Calypso agents, when the user names one. Omit it to answer from every bucket the user has, including ones created a moment ago.",
+      "Optional id of one of the user's agents, when the user names one. Omit it to answer from every bucket the user has, including ones created a moment ago.",
     ),
   buckets: z
     .array(z.string().min(1))
@@ -59,22 +59,22 @@ const inputSchema = {
     ),
 };
 
-/** `elephant-ask`: a cited answer written from the team's knowledge. */
+/** `elephant-ask`: a cited answer written from the user's knowledge. */
 export class AskTool extends ElephantTool<typeof inputSchema> {
   readonly name = "elephant-ask";
   readonly title = "Ask Elephant";
   readonly description = [
-    "Answers a question from the team's Calypso knowledge (documents, websites, images and other sources the team has added), with citations.",
+    "Answers a question from the user's knowledge (documents, websites, images and other sources they have saved), with citations.",
     "",
-    "Use it when the user asks about their own company, product, policies, documents or anything their team keeps in Calypso.",
+    "Use it when the user asks about their own documents, notes, policies, products or anything they have saved in Elephant.",
     "Always cite the sources the answer returns. If the answer says the knowledge does not cover the question, say so plainly instead of answering from general knowledge.",
     "Each call stands alone: put everything needed to answer, including the subject of a follow-up, in the prompt.",
-    "Without `model`, Elephant answers from every bucket the user has, including one created a moment ago. Optional `model` picks one of the team's Calypso agents instead, which reads only its own buckets. Optional `buckets` limits the answer to up to five named buckets.",
+    "Without `model`, Elephant answers from every bucket the user has, including one created a moment ago. Optional `model` picks one of the user's agents instead, which reads only its own buckets. Optional `buckets` limits the answer to up to five named buckets.",
     "When the user has more buckets than one answer reads, Elephant picks the ones with evidence and the reply names any it did not search; ask again with `buckets` to choose them.",
     "Optional `depth` (`fast`, `balanced`, `deep`) sets how much work the answer gets. Choose it from the question, not from habit: `fast` for one stated fact, `balanced` for an explanation or summary, `deep` when several sources must be compared or the answer will be acted on. The reply ends by naming the depth it was answered at.",
     "If an answer is thin, misses part of the question, or says the knowledge does not cover something the user expects to be there, ask once more one depth higher before telling the user it is not covered. Do not repeat a call at the same depth, and do not go above `deep`.",
-    "A team's plan may cap depth; when the reply says it was answered at a lower depth than asked, that is the most this team allows, so do not retry higher.",
-    "When the team has no knowledge yet, the answer says so and how to add a first source; relay it, do not answer from general knowledge.",
+    "The plan may cap depth; when the reply says it was answered at a lower depth than asked, that is the most it allows, so do not retry higher.",
+    "When the knowledge is empty, the answer says so and how to add a first source; relay it, do not answer from general knowledge.",
   ].join("\n");
   readonly inputSchema = inputSchema;
   readonly group = ToolGroup.read;
@@ -87,7 +87,7 @@ export class AskTool extends ElephantTool<typeof inputSchema> {
 
   protected async run(
     args: ToolArgs<typeof inputSchema>,
-    { api, agents, inventory, log }: ToolContext,
+    { api, agents, inventory, log, canAdd }: ToolContext,
   ): Promise<ToolOutput> {
     // An empty team gets the hatch, never an apology from an agent with
     // nothing to retrieve. Only when the inventory is known (hosted server).
@@ -96,7 +96,7 @@ export class AskTool extends ElephantTool<typeof inputSchema> {
         tool: this.name,
         reason: "empty_knowledge",
       });
-      return { text: emptyKnowledgeAnswer() };
+      return { text: emptyKnowledgeAnswer(canAdd) };
     }
     const choice = AgentChoice.of(agents, args.model);
     const asked = AnswerDepth.named(args.depth);
@@ -232,7 +232,7 @@ export class AskTool extends ElephantTool<typeof inputSchema> {
       return `Answered at depth: ${used.name} (the agent's default; pass \`depth\` as \`fast\`, \`balanced\` or \`deep\` to choose).`;
     }
     if (used.isShallowerThan(asked)) {
-      return `Answered at depth: ${used.name} (asked for ${asked.name}; this team's plan caps depth here, so a higher depth will not change the answer).`;
+      return `Answered at depth: ${used.name} (asked for ${asked.name}; the plan caps depth here, so a higher depth will not change the answer).`;
     }
     return `Answered at depth: ${used.name}.`;
   }
@@ -248,7 +248,7 @@ export class AskTool extends ElephantTool<typeof inputSchema> {
     const status = (error as { status?: unknown } | null)?.status;
     if (status !== 404 || !fileIds?.length) return error;
     return new Error(
-      "One of the `fileIds` is not a source in this team's knowledge. Use ids from elephant-list-buckets, or ask again without `fileIds`.",
+      "One of the `fileIds` is not a source in your knowledge. Use ids from elephant-list-buckets, or ask again without `fileIds`.",
     );
   }
 

@@ -1,6 +1,6 @@
 ---
 name: search-elephant
-description: Find the raw passages and sources in the team's Calypso knowledge with elephant-search, without a written answer. Use when the user wants evidence, quotes, or to see where something is mentioned.
+description: Find the raw passages and sources in your knowledge with elephant-search, without a written answer. Use when the user wants evidence, quotes, or to see where something is mentioned.
 ---
 
 # Search Elephant
@@ -39,5 +39,5 @@ Each result carries a `source_index`, the whole passage as `text`, sometimes a `
 
 ## What Elephant does not do
 
-- It does not search the open web. Only sources the team added to Calypso are searched.
+- It does not search the open web. Only sources you saved are searched.
 - It does not add sources. To save a file or a web page, use `elephant-add-file` or `elephant-add-website`.

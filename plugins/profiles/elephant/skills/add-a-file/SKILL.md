@@ -1,6 +1,6 @@
 ---
 name: add-a-file
-description: Add files to the team's Calypso knowledge with elephant-add-file (one file) or elephant-add-files (up to 100). Use when the user attaches files in ChatGPT or shares a public file link and wants Elephant to learn it.
+description: Add files to your knowledge with elephant-add-file (one file) or elephant-add-files (up to 100). Use when the user attaches files in ChatGPT or shares a public file link and wants Elephant to learn it.
 ---
 
 # Add a file
@@ -20,8 +20,8 @@ If the user did not say which bucket, ask. If the bucket they name may not exist
 
 Give exactly one file source:
 
-- A file the user attached in ChatGPT: pass it as `file`. ChatGPT supplies the file; Calypso imports it, keeping its name as the title.
-- A public link to a file: pass it as `sourceUrl`. Calypso downloads it directly (public hosts only, 25 MB at most) and works out the name and type itself.
+- A file the user attached in ChatGPT: pass it as `file`. ChatGPT supplies the file; Elephant imports it, keeping its name as the title.
+- A public link to a file: pass it as `sourceUrl`. Elephant downloads it directly (public hosts only, 25 MB at most) and works out the name and type itself.
 - Generated content (for example a summary the user asked you to save): pass it as `contentBase64` with a `filename` and `mimeType`.
 
 Optional: `title` (a readable name), `tags`, `waitForIndexing: true` when the user wants to ask about the file straight away, and `idempotencyKey` so a retry does not add the file twice.

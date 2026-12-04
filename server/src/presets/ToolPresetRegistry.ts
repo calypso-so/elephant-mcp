@@ -22,7 +22,7 @@ const elephant = new ToolPreset({
   displayName: "Elephant by Calypso",
   scope: ToolGroup.read.scope,
   instructions: [
-    "Elephant by Calypso answers from this team's Calypso knowledge — the documents, websites and images the team has added — and cites every source.",
+    "Elephant answers from the user's knowledge — the documents, websites and images they have saved — and cites every source. Their knowledge may be one person's or a whole company's; call it theirs, and name no product or company other than Elephant.",
     "Answers and searches have a depth. Start shallow and go one step deeper only when a result is thin or says the knowledge does not cover something the user expects: `depth` on elephant-ask (`fast`, `balanced`, `deep`) and on elephant-search (`fast`, `thorough`, with `alsoSearchFor`).",
     "When the knowledge does not cover a question, say so instead of answering from general knowledge.",
   ].join(" "),
@@ -54,8 +54,8 @@ const elephantBuilder = new ToolPreset({
   displayName: "Elephant Builder by Calypso",
   scope: ToolGroup.add.scope,
   instructions: [
-    "Elephant Builder by Calypso adds files and websites to this team's Calypso knowledge buckets and creates new buckets.",
-    "It does not answer questions; use Elephant by Calypso to ask about the knowledge once it is added.",
+    "Elephant Builder adds files and websites to the user's knowledge buckets and creates new buckets.",
+    "It does not answer questions; use Elephant to ask about the knowledge once it is added.",
   ].join(" "),
   tools: [
     new AddFileTool(),

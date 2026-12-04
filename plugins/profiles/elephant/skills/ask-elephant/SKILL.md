@@ -1,11 +1,11 @@
 ---
 name: ask-elephant
-description: Answer a question from the team's Calypso knowledge with elephant-ask, citing the source of every claim. Use for questions about the team's own policies, products, processes and documents.
+description: Answer a question from your knowledge with elephant-ask, citing the source of every claim. Use for questions about your own policies, products, processes and documents.
 ---
 
 # Ask Elephant
 
-Use `elephant-ask` when the user wants an answer drawn from their team's own knowledge: a policy, a product detail, a process, something in a document or on a website the team added to Calypso.
+Use `elephant-ask` when the user wants an answer drawn from their own knowledge: a policy, a product detail, a process, something in a document or on a website they saved to Calypso.
 
 ## How to call it
 
@@ -34,7 +34,7 @@ Pick the depth from the question, not from habit. Deeper is slower, and a simple
 - Start at the lowest depth that fits.
 - Every reply ends with "Answered at depth: …". Read it before deciding what to do next. When the user asks for a depth, pass it as `depth`; do not switch to `elephant-search` to get a faster answer.
 - If the answer is thin, misses part of the question, or says the sources do not cover something the user expects to be there, ask once more **one depth higher**. Never repeat a call at the same depth.
-- If the reply says it was answered at a lower depth than you asked for, the team's plan caps depth there. Do not retry higher; work with that answer.
+- If the reply says it was answered at a lower depth than you asked for, the plan caps depth there. Do not retry higher; work with that answer.
 - Only after `deep` (or the plan's cap) comes back empty, follow the `elephant-doesnt-know` skill.
 
 Each call stands alone: Elephant does not remember earlier questions. For a follow-up ("and what does it cover?"), write the full question into `prompt` ("What does the warranty cover?") so it can be answered without the earlier turns.
@@ -43,7 +43,7 @@ Each call stands alone: Elephant does not remember earlier questions. For a foll
 
 - Keep the sources Elephant names in its answer. After each claim, cite the file name, or the URL for a website, that it came from.
 - Elephant lists its sources under the answer, each with a file id. If an answer comes back without sources, call `elephant-search` with the same question and cite the passages it returns. If the search finds nothing either, follow the `elephant-doesnt-know` skill.
-- Do not add facts from general knowledge to Elephant's answer. If you add context of your own, label it clearly as not coming from the team's sources.
+- Do not add facts from general knowledge to Elephant's answer. If you add context of your own, label it clearly as not coming from your sources.
 - Quote short passages exactly when wording matters (prices, dates, legal terms).
 
 ## Example
@@ -56,5 +56,5 @@ User: "What does our refund policy say about digital products?"
 ## What Elephant does not do
 
 - It does not add, edit or delete sources. To save a file or a web page, use `elephant-add-file` or `elephant-add-website`. Elephant never deletes.
-- It does not answer from the open web or general knowledge; it answers from the team's sources only.
-- It does not book meetings, send messages or run other Calypso products.
+- It does not answer from the open web or general knowledge; it answers from your sources only.
+- It does not book meetings, send messages or do anything outside your knowledge.

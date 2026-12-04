@@ -28,7 +28,7 @@ export class ListBucketsTool extends ElephantTool<typeof inputSchema> {
   readonly name = "elephant-list-buckets";
   readonly title = "List buckets";
   readonly description = [
-    "Lists the team's knowledge buckets — folders of sources Elephant remembers — with their names, slugs, file counts and the sources in each (id, name, type, and whether it is ready to answer from).",
+    "Lists the user's knowledge buckets — folders of sources Elephant remembers — with their names, slugs, file counts and the sources in each (id, name, type, and whether it is ready to answer from).",
     "",
     "Use it to show the user what Elephant knows about, to pick buckets before elephant-search, or to find a source's id by its name.",
     "Call a source by its name when you tell the user about it. `moreSources: true` means the bucket holds more than the ones named.",
@@ -41,7 +41,7 @@ export class ListBucketsTool extends ElephantTool<typeof inputSchema> {
     idempotentHint: true,
     openWorldHint: false,
   };
-  protected readonly failure = "Listing the team's buckets failed.";
+  protected readonly failure = "Listing the buckets failed.";
 
   protected async run(
     args: ToolArgs<typeof inputSchema>,

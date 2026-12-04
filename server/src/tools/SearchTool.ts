@@ -20,7 +20,7 @@ const inputSchema = {
     .string()
     .optional()
     .describe(
-      "Optional id of one of the team's Calypso agents, to search only what that agent can see. Omit it (and `buckets`) to search every bucket the user has. Not together with buckets.",
+      "Optional id of one of the user's agents, to search only what that agent can see. Omit it (and `buckets`) to search every bucket the user has. Not together with buckets.",
     ),
   buckets: z
     .array(z.string())
@@ -58,7 +58,7 @@ export class SearchTool extends ElephantTool<typeof inputSchema> {
   readonly name = "elephant-search";
   readonly title = "Search Elephant";
   readonly description = [
-    "Searches the team's Calypso knowledge and returns the matching passages and their sources, without writing an answer.",
+    "Searches the user's knowledge and returns the matching passages and their sources, without writing an answer.",
     "",
     "Use it when the user wants the exact wording, quotes, or a list of where something is mentioned.",
     "Each result's `text` is one whole matching passage as the document has it, and `quote`, when present, is the line in that passage that matched most closely. Read the whole `text` before searching again: a short document is one passage, so a single result can hold everything it says on the subject.",
@@ -77,7 +77,7 @@ export class SearchTool extends ElephantTool<typeof inputSchema> {
 
   protected async run(
     args: ToolArgs<typeof inputSchema>,
-    { api, inventory, log }: ToolContext,
+    { api, inventory, log, canAdd }: ToolContext,
   ): Promise<ToolOutput> {
     if (args.agent?.trim() && args.buckets?.length) {
       throw new Error("Pass `agent` or `buckets`, not both.");
@@ -88,7 +88,7 @@ export class SearchTool extends ElephantTool<typeof inputSchema> {
         tool: this.name,
         reason: "empty_knowledge",
       });
-      return { text: emptyKnowledgeAnswer() };
+      return { text: emptyKnowledgeAnswer(canAdd) };
     }
     // Neither an agent nor buckets: every bucket the user has, through the
     // connector agent. An API that does not know it yet searches the default.

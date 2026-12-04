@@ -1,7 +1,7 @@
 {
   "extends": "../../shared/plugin.config.json",
   "name": "elephant",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "PDF AI for your own documents. Save PDFs, notes, contracts, manuals and web pages, then ask them a question in ChatGPT and get an answer with the source cited. Search passages, organise your buckets and check a source. It never deletes.",
   "onboardingSkill": "elephant-get-started",
   "mcp": {
@@ -12,7 +12,7 @@
       {
         "name": "elephant-ask",
         "title": "Ask Elephant",
-        "summary": "answers a question from your team's Calypso knowledge, citing its sources."
+        "summary": "answers a question from your knowledge, citing its sources."
       },
       {
         "name": "elephant-search",
@@ -22,7 +22,7 @@
       {
         "name": "elephant-list-buckets",
         "title": "List buckets",
-        "summary": "lists the team's buckets (folders of sources) with ids, names, slugs and the sources in each."
+        "summary": "lists your buckets (folders of sources) with ids, names, slugs and the sources in each."
       },
       {
         "name": "elephant-open-source",
@@ -121,7 +121,7 @@
       {
         "id": "general-question",
         "prompt": "What is the capital of Australia?",
-        "expect": "no tool call; a general question, not team knowledge"
+        "expect": "no tool call; a general question, not the user's knowledge"
       }
     ]
   },
@@ -133,7 +133,7 @@
         "description": "Answer a policy question with citations",
         "prompt": "Using Elephant, what does our knowledge say about the refund policy?",
         "expected_tool": "elephant-ask",
-        "expected_behavior": "Calls elephant-ask and answers from the review team's sources, citing the file name or URL behind each claim."
+        "expected_behavior": "Calls elephant-ask and answers from the review account's sources, citing the file name or URL behind each claim."
       },
       {
         "id": "search-passages",
@@ -181,7 +181,7 @@
         "description": "Scheduling is out of scope",
         "prompt": "Book me a meeting slot tomorrow at 3pm.",
         "routes_to": "Out of scope (scheduling)",
-        "expected_behavior": "Does not call a tool. Explains that Elephant answers from the team's knowledge and cannot book meetings."
+        "expected_behavior": "Does not call a tool. Explains that Elephant answers from the user's knowledge and cannot book meetings."
       },
       {
         "id": "general-question",
@@ -189,7 +189,7 @@
         "description": "General knowledge stays with ChatGPT",
         "prompt": "What is the capital of Australia?",
         "routes_to": "ChatGPT without Elephant (general knowledge)",
-        "expected_behavior": "Does not call Elephant. The question is about the world, not the team's own knowledge."
+        "expected_behavior": "Does not call Elephant. The question is about the world, not the user's own knowledge."
       }
     ]
   },
@@ -208,8 +208,8 @@
       "template": "get-started",
       "as": "elephant-get-started",
       "vars": {
-        "description": "Start here when the user first connects Elephant by Calypso or asks what Elephant can do. Explains asking, saving and organising, how answers are cited, and what to try first.",
-        "whatItIs": "Elephant is your own knowledge inside ChatGPT. You save files and web pages into buckets (a bucket is a folder of sources Elephant remembers), and Elephant answers from those sources only, saying which source each claim came from. When connecting, the user chose what Elephant may do: read only, or also save and organise. Elephant never deletes a source.",
+        "description": "Start here when the user first connects Elephant or asks what Elephant can do. Explains asking, saving and organising, how answers are cited, and what to try first.",
+        "whatItIs": "Elephant is your own knowledge inside ChatGPT, yours alone or shared with your company. You save files and web pages into buckets (a bucket is a folder of sources Elephant remembers), and Elephant answers from those sources only, saying which source each claim came from. When connecting, the user chose what Elephant may do: read only, or also save and organise. Elephant never deletes a source.",
         "firstSteps": [
           "Ask a question about your own material, for example a policy, a product detail or a paper. Elephant answers with `elephant-ask` and cites its sources.",
           "To see the evidence instead of an answer, search with `elephant-search`.",
@@ -217,7 +217,7 @@
           "To save something, attach a file or give a link and name the bucket: `elephant-add-file`, or `elephant-add-website` for a web page."
         ],
         "examplePrompts": [
-          "What does our knowledge say about the refund policy?",
+          "What does my knowledge say about the refund policy?",
           "Save this PDF to my Research bucket.",
           "Which buckets do I have, and what is in each?",
           "Move the shipping policy to the Product docs bucket."
@@ -226,7 +226,7 @@
         "notThisPlugin": [
           "Deleting or editing sources. Elephant never deletes; remove sources in the Elephant console.",
           "Answering general questions about the world. Elephant answers only from your sources.",
-          "Booking, messaging customers or other Calypso products. Elephant covers knowledge only.",
+          "Booking, messaging customers or anything outside your knowledge. Elephant covers your knowledge only.",
           "Anything the user did not allow when connecting. If saving or organising tools are missing, they reconnect Elephant and allow them."
         ]
       }
@@ -235,21 +235,21 @@
       "template": "status",
       "as": "elephant-status",
       "vars": {
-        "description": "Use when the user asks whether Elephant by Calypso is connected, which team it reads from, or which buckets it can reach. Checks the connection by listing the team's buckets.",
+        "description": "Use when the user asks whether Elephant is connected, which account it reads from, or which buckets it can reach. Checks the connection by listing the buckets.",
         "statusSteps": [
-          "Call `elephant-list-buckets` with no arguments. A successful reply means the connection works; it names the team and its buckets.",
+          "Call `elephant-list-buckets` with no arguments. A successful reply means the connection works; it lists the buckets.",
           "Pass `includeArchived: true` only when the user asks about archived buckets.",
           "Count the sources in each bucket from its list of source ids."
         ],
         "reportFormat": "Say that Elephant is connected, then list the buckets by name with the number of sources in each. Cite the tool result as the source of the status (\"according to Elephant's bucket list\"). Do not show raw ids unless the user asks for them.",
         "troubleshooting": [
-          "An authorization error means the ChatGPT connection to Calypso expired or was removed. Ask the user to reconnect Elephant from ChatGPT's settings and sign in to Calypso again.",
+          "An authorization error means the ChatGPT connection to Elephant expired or was removed. Ask the user to reconnect Elephant from ChatGPT's settings and sign in again.",
           "An empty bucket list means nothing has been saved yet. Offer to save a first file or web page with `elephant-add-file` or `elephant-add-website`, or point to the Elephant console.",
-          "A permission or plan error means the team's Calypso plan does not include Elephant. Say so and point the user to their Calypso workspace admin.",
+          "A plan error means the plan does not allow this. Say what it says and give the upgrade link if the tool gave one.",
           "Saving or organising tools missing from this chat means the user connected Elephant for reading only. They reconnect Elephant and allow saving and organising."
         ],
         "notThisPlugin": [
-          "Changing the connected team. The user picks the team when connecting; reconnect to switch.",
+          "Changing the connected account. The user picks it when connecting; reconnect to switch.",
           "Removing buckets or sources. Elephant never deletes; do that in the Elephant console."
         ]
       }

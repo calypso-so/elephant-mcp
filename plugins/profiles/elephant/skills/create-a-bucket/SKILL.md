@@ -1,6 +1,6 @@
 ---
 name: create-a-bucket
-description: Create an empty bucket in the team's Calypso knowledge with elephant-create-bucket, to hold files and websites added later. Use when the user wants a new collection such as Sales playbooks.
+description: Create an empty bucket in your knowledge with elephant-create-bucket, to hold files and websites added later. Use when the user wants a new collection such as Sales playbooks.
 ---
 
 # Create a bucket
@@ -10,7 +10,7 @@ A bucket is a folder of sources Elephant remembers. Use `elephant-create-bucket`
 ## How to call it
 
 - `name` (required): the readable name, up to 120 characters, for example "Sales playbooks".
-- `slug` (optional): a short id such as `sales-playbooks`. Calypso normalises it; leave it out to derive one from the name.
+- `slug` (optional): a short id such as `sales-playbooks`. Elephant normalises it; leave it out to derive one from the name.
 - `description` (optional): one line on what belongs in the bucket.
 - `idempotencyKey` (optional): makes a retry return the same bucket instead of failing.
 

@@ -5,7 +5,7 @@ description: {{description}}
 
 # {{displayName}} status
 
-Use this skill when the user asks whether {{shortName}} is connected, which Calypso team it is connected to, or what it can reach.
+Use this skill when the user asks whether {{shortName}} is connected, which account it is connected to, or what it can reach.
 
 ## How to check
 

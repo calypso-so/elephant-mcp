@@ -1,6 +1,6 @@
 ---
 name: add-a-website
-description: Add a public web page to the team's Calypso knowledge with elephant-add-website. Calypso reads the page, writes its title, summary and tags, and files it in a bucket.
+description: Add a public web page to your knowledge with elephant-add-website. Elephant reads the page, writes its title, summary and tags, and files it in a bucket.
 ---
 
 # Add a website
@@ -13,12 +13,12 @@ Use `elephant-add-website` when the user wants Elephant to learn a web page: a h
 - A bucket: `bucket` (one slug), or `bucketSlugs` / `bucketIds`. Ask if the user did not name one. Add `createMissingBuckets: true` when the bucket should be created.
 - Optional: `title` to override the generated title, `tagsHint` (comma-separated ideas for tags), `preferredLanguage` (for example `en` or `es`) for the generated summary, and `idempotencyKey` for safe retries.
 
-Calypso reads the page, writes a title, summary and tags, saves it as knowledge and files it in the bucket, all in one call.
+Elephant reads the page, writes a title, summary and tags, saves it as knowledge and files it in the bucket, all in one call.
 
 ## Report what happened
 
-- Cite the page by its URL and the title Calypso generated, and name the bucket it went into.
-- `website_url_exists` means the team already has this page. Say so; nothing new was added.
+- Cite the page by its URL and the title Elephant generated, and name the bucket it went into.
+- `website_url_exists` means this page is already saved. Say so; nothing new was added.
 - If the page needs a login, it cannot be read. Suggest saving it as a PDF and adding it as a file instead.
 
 ## What Elephant does not do

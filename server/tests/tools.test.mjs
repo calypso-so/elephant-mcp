@@ -161,7 +161,10 @@ test("an API key is offered every tool: the API decides what it may do", async (
   const { tools } = await client.listTools();
   assert.equal(tools.length, 10);
   assert.equal(client.getServerVersion().name, "elephant");
-  assert.match(client.getInstructions() ?? "", /Elephant by Calypso/);
+  assert.match(
+    client.getInstructions() ?? "",
+    /^Elephant answers from the user's knowledge/,
+  );
   assert.equal(client.getServerCapabilities()?.resources, undefined);
   // Elephant hatches: it publishes the one `elephant-get-started` prompt.
   assert.ok(client.getServerCapabilities()?.prompts);
@@ -853,7 +856,7 @@ test("elephant-ask explains a file id the API does not know", async () => {
     arguments: { prompt: "What is the refund window?", fileIds: ["nope"] },
   });
   assert.equal(named.isError, true);
-  assert.match(text(named), /not a source in this team's knowledge/);
+  assert.match(text(named), /not a source in your knowledge/);
   assert.match(text(named), /elephant-list-buckets/);
 
   // Without file ids a 404 is something else: left as the API said it.
@@ -862,7 +865,7 @@ test("elephant-ask explains a file id the API does not know", async () => {
     arguments: { prompt: "What is the refund window?" },
   });
   assert.equal(plain.isError, true);
-  assert.doesNotMatch(text(plain), /not a source in this team's knowledge/);
+  assert.doesNotMatch(text(plain), /not a source in your knowledge/);
 });
 
 test("API errors come back as tool errors carrying the typed code", async () => {

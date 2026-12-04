@@ -1,6 +1,6 @@
 ---
 name: open-a-source
-description: Look up one source in the team's Calypso knowledge with elephant-open-source to report its file name, type, size, indexing status and buckets. Use when the user asks about a specific source or why it is missing from answers.
+description: Look up one source in your knowledge with elephant-open-source to report its file name, type, size, indexing status and buckets. Use when the user asks about a specific source or why it is missing from answers.
 ---
 
 # Open a source

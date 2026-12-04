@@ -37,7 +37,7 @@ export class CreateBucketTool extends ElephantTool<typeof inputSchema> {
   readonly name = "elephant-create-bucket";
   readonly title = "Create a bucket";
   readonly description = [
-    "Creates a new knowledge bucket (a folder of sources) for the team.",
+    "Creates a new knowledge bucket (a folder of sources).",
     "",
     "Use it when the user wants to keep a new topic separate before adding files or websites.",
     "A new bucket needs no other setup: elephant-ask and elephant-search answer from it as soon as its files finish indexing.",

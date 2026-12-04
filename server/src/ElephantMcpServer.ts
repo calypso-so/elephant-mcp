@@ -15,6 +15,7 @@ import {
   type ToolCall,
   type UsageNotices,
 } from "./notices/UsageNotices.js";
+import { ToolGroup } from "./presets/ToolGroup.js";
 import type { ToolPreset } from "./presets/ToolPreset.js";
 import type { ElephantTool } from "./tools/ElephantTool.js";
 import type { ToolContext } from "./tools/ToolContext.js";
@@ -55,7 +56,7 @@ export const GET_STARTED_PROMPT = "elephant-get-started";
  *
  * Built per request and thrown away after it: the tools close over this
  * caller's API client only, so nothing one caller does can reach another.
- * A hatching preset chooses its `instructions` by the team's inventory and
+ * A hatching preset chooses its `instructions` by the knowledge's inventory and
  * publishes the `elephant-get-started` prompt.
  */
 export function createElephantMcpServer(
@@ -83,6 +84,7 @@ export function createElephantMcpServer(
     `${packageInfo.name}/${packageInfo.version} (Node.js/${process.versions.node})`,
   );
   const context: ToolContext = {
+    canAdd: grant.allows(ToolGroup.add),
     api,
     agents: new AgentCatalog(options.agents),
     inventory: new KnowledgeInventory(inventory, () => api.buckets.list()),
@@ -116,8 +118,8 @@ function register(
 }
 
 /**
- * The one prompt: the whole setup for an empty team, a short tour for a team
- * with knowledge. Clients show it as a slash command or a starter.
+ * The one prompt: the whole setup for an empty knowledge, a short tour
+ * otherwise. Clients show it as a slash command or a starter.
  */
 function registerGetStarted(server: McpServer, context: ToolContext): void {
   server.registerPrompt(
@@ -125,7 +127,7 @@ function registerGetStarted(server: McpServer, context: ToolContext): void {
     {
       title: "Get started with Elephant",
       description:
-        "What Elephant can do for this team right now, and the next step: add a first source, or try a question.",
+        "What Elephant can do for you right now, and the next step: add a first source, or try a question.",
     },
     async () => ({
       messages: [
@@ -133,7 +135,10 @@ function registerGetStarted(server: McpServer, context: ToolContext): void {
           role: "user" as const,
           content: {
             type: "text" as const,
-            text: hatchingCard(await context.inventory.current()),
+            text: hatchingCard(
+              await context.inventory.current(),
+              context.canAdd,
+            ),
           },
         },
       ],
