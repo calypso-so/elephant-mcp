@@ -70,6 +70,7 @@ export {
   type InputShape,
   McpTool,
   type ToolArgs,
+  type ToolImage,
   type ToolOutput,
   type ToolRuntime,
 } from "./tools/McpTool.js";

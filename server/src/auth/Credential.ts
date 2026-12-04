@@ -30,4 +30,10 @@ export type Credential = {
   readonly scopes: readonly string[];
   /** Present for an OAuth grant; a raw API key has none. */
   readonly grant?: GrantFacts;
+  /**
+   * The access token itself, for a product whose tools call another of our
+   * own servers on the person's behalf (the authorization server verifies it
+   * again there). Present for an OAuth grant only. Never logged.
+   */
+  readonly accessToken?: string;
 };

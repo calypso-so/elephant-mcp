@@ -14,10 +14,25 @@ export type ToolArgs<Shape extends InputShape> = z.objectOutputType<
   z.ZodTypeAny
 >;
 
-/** What a tool produced: a JSON payload, or text, plus optional structure. */
+/** A picture a tool hands the person, beside its words: PNG bytes, base64 or raw. */
+export type ToolImage = {
+  readonly data: Buffer | string;
+  readonly mimeType: "image/png";
+};
+
+/**
+ * What a tool produced: a JSON payload, or text, plus optional structure, and
+ * optionally a picture. The picture goes first in the result, where a client
+ * that shows images puts what the person looks at; the words follow for the
+ * model to read.
+ */
 export type ToolOutput =
-  | { readonly json: unknown; readonly structured?: Record<string, unknown> }
-  | { readonly text: string };
+  | {
+      readonly json: unknown;
+      readonly structured?: Record<string, unknown>;
+      readonly image?: ToolImage;
+    }
+  | { readonly text: string; readonly image?: ToolImage };
 
 /** What every tool is handed, whatever else its product adds: a logger. */
 export type ToolRuntime = { readonly log: ToolLogger };
@@ -99,11 +114,25 @@ export abstract class McpTool<
   }
 
   private static result(output: ToolOutput): CallToolResult {
+    const picture: CallToolResult["content"] = output.image
+      ? [
+          {
+            type: "image",
+            data: Buffer.isBuffer(output.image.data)
+              ? output.image.data.toString("base64")
+              : output.image.data,
+            mimeType: output.image.mimeType,
+          },
+        ]
+      : [];
     if ("text" in output) {
-      return { content: [{ type: "text", text: output.text }] };
+      return { content: [...picture, { type: "text", text: output.text }] };
     }
     return {
-      content: [{ type: "text", text: JSON.stringify(output.json, null, 2) }],
+      content: [
+        ...picture,
+        { type: "text", text: JSON.stringify(output.json, null, 2) },
+      ],
       ...(output.structured ? { structuredContent: output.structured } : {}),
     };
   }

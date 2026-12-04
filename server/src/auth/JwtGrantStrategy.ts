@@ -81,6 +81,7 @@ export class JwtGrantStrategy implements AuthStrategy {
     return {
       apiKey,
       principal: `grant:${claims.gid}`,
+      accessToken: token,
       scopes,
       grant: {
         gid: String(claims.gid),

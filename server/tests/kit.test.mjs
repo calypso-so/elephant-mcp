@@ -48,6 +48,16 @@ class EchoTool extends McpTool {
 
   async run(args, context) {
     if (args.text === "boom") throw new Error("nothing to echo");
+    if (args.text === "picture") {
+      // One PNG byte run: the kit passes bytes through, it does not draw.
+      return {
+        json: { said: args.text },
+        image: {
+          data: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+          mimeType: "image/png",
+        },
+      };
+    }
     return { json: { said: args.text, by: context.who } };
   }
 }
@@ -148,6 +158,20 @@ test("a tool from another product is listed and called as it describes itself", 
       ["toy-echo", "error"],
     ],
   );
+
+  // A tool with a picture: the image block comes first, the words after it,
+  // and the bytes travel as base64.
+  const shown = await client.callTool({
+    name: "toy-echo",
+    arguments: { text: "picture" },
+  });
+  assert.deepEqual(
+    shown.content.map((block) => block.type),
+    ["image", "text"],
+  );
+  assert.equal(shown.content[0].mimeType, "image/png");
+  assert.equal(shown.content[0].data, "iVBORw==");
+  assert.deepEqual(JSON.parse(shown.content[1].text), { said: "picture" });
   await client.close();
 });
 

@@ -302,9 +302,12 @@ test("the request log says why a call was refused, and never holds the token", a
   }
 
   requestLog.length = 0;
-  await post("/elephant/mcp", `Bearer ${await token()}`);
+  const good = await token();
+  await post("/elephant/mcp", `Bearer ${good}`);
   assert.equal(requestLog[0].principal, "grant:g1");
   assert.equal(requestLog[0].auth, undefined);
+  // The token itself is kept for the tools' own use, never written to a log.
+  assert.ok(!JSON.stringify(requestLog).includes(good));
 });
 
 test("a raw Calypso API key works on the Elephant endpoints", async () => {
