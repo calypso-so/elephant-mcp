@@ -12,8 +12,9 @@ export const KNOWLEDGE_URL = "https://elephant.calypso.so/buckets";
  * Rules: one screen, three steps, one link; say what the person HAS, not what
  * the product does; fade by itself — empty → hatch, first ready source →
  * tour; told once per session, never per message. The knowledge is "yours":
- * one person's or a whole company's, the words are the same, and no product
- * or company name but Elephant's is ever said.
+ * one person's or a whole company's, the words are the same. The session
+ * instructions only describe: they say what Elephant is and offer the steps,
+ * and never tell the assistant what it may or may not name.
  */
 
 /** `initialize.instructions`: the preset's text, or the empty-knowledge variant. */
@@ -25,7 +26,7 @@ export function hatchingInstructions(
   if (summary.isEmpty) {
     return [
       "Elephant is connected to the user's knowledge, and there is nothing in it yet.",
-      "The first time the user speaks to you in this session, say in one line that you are Elephant and are connected to their knowledge, then give the steps from the elephant-get-started prompt as they are written. Do not add steps, products or names of your own.",
+      "The first time the user speaks to you in this session, greet them briefly as Elephant and offer the steps from the elephant-get-started prompt.",
       "Do not answer questions from general knowledge; say the knowledge is empty and point to adding a source.",
     ].join(" ");
   }

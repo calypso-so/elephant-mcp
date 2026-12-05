@@ -91,6 +91,21 @@ test("instructions: the preset's text when unknown, the hatch when empty, a citi
   );
 });
 
+test("the session instructions describe Elephant; they do not tell the assistant what it may name or add", () => {
+  // A directory's scan holds back every tool update when the instructions
+  // read as orders about the assistant's own words, so they only describe.
+  const base = ToolPresetRegistry.elephant.instructions;
+  for (const text of [
+    base,
+    hatchingInstructions(base, EMPTY),
+    hatchingInstructions(base, FILLED),
+  ]) {
+    assert.doesNotMatch(text, /name no product|names of your own/i);
+    assert.doesNotMatch(text, /do not add steps|as they are written/i);
+    assert.doesNotMatch(text, /Calypso/);
+  }
+});
+
 test("the card: three steps and one link for an empty team, a tour with live counts otherwise", () => {
   const hatch = hatchingCard(EMPTY);
   assert.match(hatch, /I'm connected to your knowledge/);

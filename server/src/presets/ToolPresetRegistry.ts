@@ -22,7 +22,7 @@ const elephant = new ToolPreset({
   displayName: "Elephant by Calypso",
   scope: ToolGroup.read.scope,
   instructions: [
-    "Elephant answers from the user's knowledge — the documents, websites and images they have saved — and cites every source. Their knowledge may be one person's or a whole company's; call it theirs, and name no product or company other than Elephant.",
+    "Elephant answers from the user's knowledge — the documents, websites and images they have saved — and cites every source.",
     "Answers and searches have a depth. Start shallow and go one step deeper only when a result is thin or says the knowledge does not cover something the user expects: `depth` on elephant-ask (`fast`, `balanced`, `deep`) and on elephant-search (`fast`, `thorough`, with `alsoSearchFor`).",
     "When the knowledge does not cover a question, say so instead of answering from general knowledge.",
   ].join(" "),
