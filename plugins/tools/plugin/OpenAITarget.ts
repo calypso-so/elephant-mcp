@@ -7,12 +7,13 @@ import { Target } from "./Target.js";
  * ChatGPT plugin directory layout (Codex plugin format):
  *
  *   .codex-plugin/plugin.json
- *   .mcp.json                  {"mcpServers": {"<serverName>": {"url": "..."}}}
+ *   .mcp.json                  {"mcpServers": {"<serverName>": {"url": "...", "extensions": {...}}}}
  *   assets/icon.png, logo.png
  *   skills/<name>/SKILL.md (+ references/)
  *
- * `.mcp.json` carries only the URL: auth is OAuth, discovered from the
- * endpoint's protected-resource metadata. No secret is ever packaged.
+ * `.mcp.json` carries the URL and, when the profile declares `mcp.auth`,
+ * how the server signs people in, under `extensions["com.openai"].auth`:
+ * the directory asks for it. Endpoints only: no secret is ever packaged.
  */
 export class OpenAITarget extends Target {
   readonly id = "openai";
@@ -39,9 +40,13 @@ export class OpenAITarget extends Target {
   }
 
   private mcpJson(profile: Profile): string {
+    const { serverName, url, auth } = profile.config.mcp;
     const document = {
       mcpServers: {
-        [profile.config.mcp.serverName]: { url: profile.config.mcp.url },
+        [serverName]: {
+          url,
+          ...(auth ? { extensions: { [ManifestBuilder.EXTENSION]: { auth } } } : {}),
+        },
       },
     };
     return `${JSON.stringify(document, null, 2)}\n`;

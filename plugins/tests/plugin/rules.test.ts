@@ -7,6 +7,7 @@ import { ImageRule } from "../../tools/plugin/rules/ImageRule.js";
 import { LinkIntegrityRule } from "../../tools/plugin/rules/LinkIntegrityRule.js";
 import { ListingTextRule } from "../../tools/plugin/rules/ListingTextRule.js";
 import { ManifestShapeRule } from "../../tools/plugin/rules/ManifestShapeRule.js";
+import { McpAuthRule } from "../../tools/plugin/rules/McpAuthRule.js";
 import { NamingRule } from "../../tools/plugin/rules/NamingRule.js";
 import { ReviewCasesRule } from "../../tools/plugin/rules/ReviewCasesRule.js";
 import type { Rule, UrlProbe } from "../../tools/plugin/rules/Rule.js";
@@ -25,7 +26,7 @@ async function messages(rule: Rule, target = view, owner = profile): Promise<str
 }
 
 describe("Validator.standard", () => {
-  it("runs all thirteen rules", () => {
+  it("runs all fourteen rules", () => {
     assert.deepEqual(
       Validator.standard().rules.map((rule) => rule.id),
       [
@@ -34,6 +35,7 @@ describe("Validator.standard", () => {
         "SkillRule",
         "SkillToolRule",
         "NamingRule",
+        "McpAuthRule",
         "ForbiddenTextRule",
         "ReviewCasesRule",
         "ListingTextRule",
@@ -157,6 +159,56 @@ describe("SkillToolRule", () => {
   it("applies to the Builder profile in the other direction", async () => {
     const bad = Fixtures.withSkillText(builder.view, "add-a-file", "\n## Tips\n\nThen call `elephant-ask`.\n");
     assert.ok((await messages(rule, bad, builder.profile)).some((message) => message.includes('"elephant-ask"')));
+  });
+});
+
+describe("McpAuthRule", () => {
+  const rule = new McpAuthRule();
+  const auth = {
+    type: "oauth",
+    authorizationUrl: "https://login.calypso.so/oauth/authorize",
+    tokenUrl: "https://login.calypso.so/oauth/token",
+    registrationUrl: "https://login.calypso.so/oauth/register",
+    client: { mode: "dcr" },
+    resource: profile.config.mcp.url,
+    defaultScopes: ["elephant:read"],
+  } as const;
+  const declaring = (patch: Record<string, unknown> = {}) =>
+    profile.withConfig((config) => ({ ...config, mcp: { ...config.mcp, auth: { ...auth, ...patch } as typeof auth } }));
+
+  it("a profile without mcp.auth ships only the URL", async () => {
+    assert.deepEqual(view.json(".mcp.json"), { mcpServers: { elephant: { url: profile.config.mcp.url } } });
+    assert.deepEqual(await messages(rule), []);
+  });
+
+  it("a profile with mcp.auth ships it on the server's entry", async () => {
+    const owner = declaring();
+    const built = Fixtures.target.build(owner);
+    assert.deepEqual(built.json(".mcp.json"), {
+      mcpServers: { elephant: { url: profile.config.mcp.url, extensions: { "com.openai": { auth } } } },
+    });
+    assert.deepEqual(await messages(rule, built, owner), []);
+  });
+
+  it("rejects a package whose auth is not the profile's", async () => {
+    assert.ok((await messages(rule, view, declaring())).some((message) => message.includes("must equal the profile's mcp.auth")));
+    const stray = Fixtures.target.build(declaring());
+    assert.ok((await messages(rule, stray)).some((message) => message.includes("does not have")));
+  });
+
+  it("rejects OAuth that cannot sign anyone in", async () => {
+    const owner = declaring({ tokenUrl: undefined, registrationUrl: undefined, resource: "https://mcp.calypso.so/other", defaultScopes: ["elephant:write"] });
+    const found = await messages(rule, Fixtures.target.build(owner), owner);
+    for (const part of ["tokenUrl is required", "registrationUrl is required for dcr", "resource must be the MCP url", '"elephant:write"']) {
+      assert.ok(found.some((message) => message.includes(part)), part);
+    }
+  });
+
+  it("rejects an unknown type or client mode", async () => {
+    const owner = declaring({ type: "api_key", client: { mode: "magic" } });
+    const found = await messages(rule, Fixtures.target.build(owner), owner);
+    assert.ok(found.some((message) => message.includes("mcp.auth.type")));
+    assert.ok(found.some((message) => message.includes("client.mode")));
   });
 });
 

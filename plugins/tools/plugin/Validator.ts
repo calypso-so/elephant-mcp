@@ -7,6 +7,7 @@ import { ImageRule } from "./rules/ImageRule.js";
 import { LinkIntegrityRule } from "./rules/LinkIntegrityRule.js";
 import { ListingTextRule } from "./rules/ListingTextRule.js";
 import { ManifestShapeRule } from "./rules/ManifestShapeRule.js";
+import { McpAuthRule } from "./rules/McpAuthRule.js";
 import { NamingRule } from "./rules/NamingRule.js";
 import { ReviewCasesRule } from "./rules/ReviewCasesRule.js";
 import type { Rule, RuleContext } from "./rules/Rule.js";
@@ -27,6 +28,7 @@ export class Validator {
       new SkillRule(),
       new SkillToolRule(),
       new NamingRule(),
+      new McpAuthRule(),
       new ForbiddenTextRule(),
       new ReviewCasesRule(),
       new ListingTextRule(),

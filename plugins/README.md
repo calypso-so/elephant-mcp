@@ -62,7 +62,7 @@ tests/plugin/          node:test suites
    The profile keeps its own case model (`id`, `kind`, `description`, `expected_tool`, `routes_to`); the builder
    translates it into the portal's positive/negative lists (`tools_triggered`, `expected_behavior`).
 
-   `.mcp.json` carries only the URL. ChatGPT finds the OAuth server from the endpoint's protected-resource metadata, so no key or secret is ever packaged.
+   `.mcp.json` carries the URL and, when the profile declares `mcp.auth`, how the server signs people in, under `extensions["com.openai"].auth` on the server's entry: the directory asks for `auth.type` there. It names endpoints only, so no key or secret is ever packaged.
 4. `Validator` runs every rule over the package. Errors stop the build.
 5. `Archiver` writes the ZIP: entries sorted by path, all timestamps 1980-01-01, mode 0644, no extra fields, every entry stored. The same tree always gives the same bytes, so a SHA-256 alone shows whether a package changed.
 

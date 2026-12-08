@@ -27,11 +27,33 @@ export interface ToolSpec {
   readonly summary: string;
 }
 
+/**
+ * How the MCP server signs people in, as the plugin directory wants it
+ * declared: `extensions["com.openai"].auth` on the server's entry in
+ * `.mcp.json`. Endpoints only; a client secret never belongs in a package.
+ */
+export interface McpAuthConfig {
+  readonly type: "none" | "oauth" | "mixed";
+  readonly authorizationUrl?: string;
+  readonly tokenUrl?: string;
+  /** Needed when the client registers itself (`client.mode: "dcr"`). */
+  readonly registrationUrl?: string;
+  readonly client?: {
+    readonly mode: "provided" | "dcr" | "cimd";
+    readonly clientId?: string;
+  };
+  /** The OAuth resource identifier: the MCP endpoint itself. */
+  readonly resource?: string;
+  readonly defaultScopes?: readonly string[];
+}
+
 export interface McpConfig {
   readonly serverName: string;
   readonly url: string;
   readonly scope: string;
   readonly tools: readonly ToolSpec[];
+  /** Absent, `.mcp.json` carries only the URL. */
+  readonly auth?: McpAuthConfig;
 }
 
 export interface InterfaceConfig {
