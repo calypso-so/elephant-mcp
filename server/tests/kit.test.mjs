@@ -94,13 +94,17 @@ test("the package exports the kit under its own name, and nothing else", () => {
     "ApiKeyStrategy",
     "AuthChallenge",
     "BearerAuthenticator",
+    "CARD_MIME_TYPE",
     "CalypsoApiClient",
     "CalypsoApiError",
+    "CardRegistrar",
     "ErrorView",
     "GrantScopes",
+    "HostAbilities",
     "HttpConfig",
     "HttpServer",
     "JwtGrantStrategy",
+    "McpCard",
     "McpTool",
     "NoUsageNotices",
     "PostBudget",
@@ -173,6 +177,247 @@ test("a tool from another product is listed and called as it describes itself", 
   assert.equal(shown.content[0].data, "iVBORw==");
   assert.deepEqual(JSON.parse(shown.content[1].text), { said: "picture" });
   await client.close();
+});
+
+// --- cards: a page a host draws beside a tool's result (MCP Apps) -------------
+
+const { CARD_MIME_TYPE, CardRegistrar, HostAbilities, McpCard } = kit;
+
+class ToyCard extends McpCard {
+  uri = "ui://toy/board-v1.html";
+  name = "Toy board";
+  description = "Shows the toy board.";
+  domain = "https://toy.example.test";
+  reads = 0;
+  html() {
+    this.reads += 1;
+    return "<!doctype html><title>Toy board</title>";
+  }
+}
+
+const SECRET = "only-the-card-may-see-this";
+
+/** A tool for everyone that names a card, and hands it something the model does not read. */
+class BoardTool extends EchoTool {
+  name = "toy-board";
+  constructor(card) {
+    super();
+    this.card = card;
+  }
+  async run(args) {
+    if (args.text === "boom") throw new Error("no board");
+    return {
+      json: { state: "ready" },
+      structured: { state: "ready" },
+      forCard: { board: { secret: SECRET } },
+    };
+  }
+}
+
+/** A tool only the card may call. */
+class RefreshTool extends BoardTool {
+  name = "toy-board-refresh";
+  audience = "card";
+  async run() {
+    return { text: "still ready", forCard: { board: { secret: SECRET } } };
+  }
+}
+
+class FileTool extends EchoTool {
+  name = "toy-file";
+  inputSchema = { text: z.string(), file: z.string().optional() };
+  fileParams = ["file"];
+}
+
+async function connected(tools, reports = []) {
+  const server = new McpServer(
+    { name: "toy", version: "0" },
+    { capabilities: { logging: {} } },
+  );
+  const context = { log: new ToolLogger(server, "key:test"), who: "toy" };
+  for (const tool of tools) {
+    ToolRegistrar.register(server, tool, context, (report) =>
+      reports.push(report),
+    );
+  }
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "kit-test", version: "0" });
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)]);
+  return client;
+}
+
+test("a tool that says nothing about cards is listed exactly as it was before cards", async () => {
+  const reports = [];
+  const client = await connected([new EchoTool(), new FileTool()], reports);
+  const { tools } = await client.listTools();
+  const [echo, file] = tools;
+  assert.equal(echo._meta, undefined);
+  assert.deepEqual(file._meta, { "openai/fileParams": ["file"] });
+  // No card, so the server offers no resources at all.
+  assert.equal(client.getServerCapabilities().resources, undefined);
+
+  const said = await client.callTool({
+    name: "toy-echo",
+    arguments: { text: "hi" },
+  });
+  assert.equal(said._meta, undefined);
+  assert.equal(reports[0].audience, "everyone");
+  await client.close();
+});
+
+test("a tool's card is published with it, once, as a host expects to find it", async () => {
+  const card = new ToyCard();
+  const client = await connected([new BoardTool(card), new RefreshTool(card)]);
+
+  const { tools } = await client.listTools();
+  const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]));
+  assert.deepEqual(byName["toy-board"]._meta, {
+    ui: { resourceUri: card.uri },
+  });
+  // The card's own tool: the host calls it for the card and hides it from the model.
+  assert.deepEqual(byName["toy-board-refresh"]._meta, {
+    ui: { resourceUri: card.uri, visibility: ["app"] },
+  });
+
+  const expected = {
+    ui: {
+      // Nothing is listed, so the card may load and call nothing by itself.
+      csp: { connectDomains: [], resourceDomains: [] },
+      domain: "https://toy.example.test",
+      prefersBorder: true,
+    },
+  };
+  const { resources } = await client.listResources();
+  assert.equal(resources.length, 1);
+  assert.equal(resources[0].uri, card.uri);
+  assert.equal(resources[0].mimeType, CARD_MIME_TYPE);
+  assert.equal(resources[0].description, "Shows the toy board.");
+  assert.deepEqual(resources[0]._meta, expected);
+
+  const read = await client.readResource({ uri: card.uri });
+  assert.deepEqual(read.contents, [
+    {
+      uri: card.uri,
+      mimeType: CARD_MIME_TYPE,
+      text: "<!doctype html><title>Toy board</title>",
+      _meta: expected,
+    },
+  ]);
+  // The page is asked for when a host reads it, not when the server is built.
+  assert.equal(card.reads, 1);
+  await client.close();
+});
+
+test("what a tool hands its card travels beside the answer, never inside it", async () => {
+  const reports = [];
+  const card = new ToyCard();
+  const client = await connected(
+    [new BoardTool(card), new RefreshTool(card)],
+    reports,
+  );
+
+  const shown = await client.callTool({
+    name: "toy-board",
+    arguments: { text: "show" },
+  });
+  assert.deepEqual(shown._meta, { board: { secret: SECRET } });
+  const visible = JSON.stringify({
+    content: shown.content,
+    structuredContent: shown.structuredContent,
+  });
+  assert.equal(visible.includes(SECRET), false);
+  assert.deepEqual(shown.structuredContent, { state: "ready" });
+
+  // A text answer carries it the same way.
+  const refreshed = await client.callTool({
+    name: "toy-board-refresh",
+    arguments: { text: "again" },
+  });
+  assert.deepEqual(refreshed.content, [{ type: "text", text: "still ready" }]);
+  assert.deepEqual(refreshed._meta, { board: { secret: SECRET } });
+
+  // A failure hands the card nothing.
+  const failed = await client.callTool({
+    name: "toy-board",
+    arguments: { text: "boom" },
+  });
+  assert.equal(failed.isError, true);
+  assert.equal(failed._meta, undefined);
+
+  // Whoever hears about calls can tell the card's from a person's.
+  assert.deepEqual(
+    reports.map((report) => [report.tool, report.audience, report.outcome]),
+    [
+      ["toy-board", "everyone", "ok"],
+      ["toy-board-refresh", "card", "ok"],
+      ["toy-board", "everyone", "error"],
+    ],
+  );
+  await client.close();
+});
+
+test("a card says what it may reach, and a card a host would refuse is refused first", () => {
+  class Reaching extends ToyCard {
+    loads = {
+      connectDomains: ["https://api.toy.example.test"],
+      frameDomains: ["https://app.toy.example.test"],
+    };
+    prefersBorder = false;
+  }
+  assert.deepEqual(new Reaching().meta(), {
+    ui: {
+      csp: {
+        connectDomains: ["https://api.toy.example.test"],
+        resourceDomains: [],
+        frameDomains: ["https://app.toy.example.test"],
+      },
+      domain: "https://toy.example.test",
+      prefersBorder: false,
+    },
+  });
+
+  const wrong = (changes) => Object.assign(new ToyCard(), changes);
+  assert.throws(
+    () => CardRegistrar.check(wrong({ uri: "https://toy.example.test/card" })),
+    /address starts with ui:\/\//,
+  );
+  assert.throws(() => CardRegistrar.check(wrong({ uri: "ui://" })), /address/);
+  for (const domain of [
+    "toy.example.test",
+    "http://toy.example.test",
+    "https://toy.example.test/app",
+    "https://toy.example.test/",
+  ]) {
+    assert.throws(
+      () => CardRegistrar.check(wrong({ domain })),
+      /https origin with no path/,
+      domain,
+    );
+  }
+  assert.doesNotThrow(() => CardRegistrar.check(new ToyCard()));
+});
+
+test("a host draws cards only when it said so; a host not heard from is not known", () => {
+  assert.equal(HostAbilities.UNKNOWN.showsCards, undefined);
+  assert.equal(HostAbilities.declared(undefined), HostAbilities.UNKNOWN);
+  assert.equal(HostAbilities.declared("cards"), HostAbilities.UNKNOWN);
+  const extensions = (types) => ({
+    extensions: { "io.modelcontextprotocol/ui": { mimeTypes: types } },
+  });
+  assert.equal(
+    HostAbilities.declared(extensions([CARD_MIME_TYPE])).showsCards,
+    true,
+  );
+  // It connected and declared something else, or nothing: it does not.
+  assert.equal(
+    HostAbilities.declared(extensions(["text/html"])).showsCards,
+    false,
+  );
+  assert.equal(HostAbilities.declared({}).showsCards, false);
+  assert.equal(
+    HostAbilities.declared({ extensions: { other: {} } }).showsCards,
+    false,
+  );
 });
 
 test("a preset words its instructions its own way when it brings a composer", () => {

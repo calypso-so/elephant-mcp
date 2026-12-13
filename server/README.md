@@ -101,7 +101,13 @@ The parts of this server that are not about Elephant are exported as
 Calypso's authorization server, the stateless endpoint (`StatelessMcpEndpoint`), the tool, group
 and preset base classes (`McpTool`, `ToolGroup`, `ToolPreset`), `ToolRegistrar`, the rate limiter,
 `HttpConfig` and the Calypso API client. Another Calypso MCP server builds on these and adds only
-its own tools:
+its own tools.
+
+A tool can also bring a card, a small page a host that supports MCP Apps draws beside the tool's
+result. The card is an `McpCard`; the tool names it (`card`), may be for its card alone
+(`audience: "card"`), and hands the card what the model should not read through its output's
+`forCard`. Elephant itself has no cards, and a tool that uses none of this is listed exactly as
+before:
 
 ```ts
 import { McpTool, StatelessMcpEndpoint, ToolGroup, ToolPreset } from "@calypsohq/elephant-mcp-server/kit";

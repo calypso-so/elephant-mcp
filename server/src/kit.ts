@@ -2,8 +2,8 @@
  * The parts of this server that are not about Elephant.
  *
  * Bearer authentication against Calypso's authorization server, a stateless
- * Streamable HTTP endpoint, the tool, group and preset base classes, and the
- * small helpers they lean on. Another Calypso MCP server imports these from
+ * Streamable HTTP endpoint, the tool, card, group and preset base classes, and
+ * the small helpers they lean on. Another Calypso MCP server imports these from
  * `@calypsohq/elephant-mcp-server/kit` and adds only its own tools.
  *
  * Nothing here knows about knowledge, buckets or agents; those stay in the
@@ -33,6 +33,14 @@ export {
   numberOrUndefined,
   trimmedString,
 } from "./calypso/coerce.js";
+export { CardRegistrar } from "./cards/CardRegistrar.js";
+export { HostAbilities } from "./cards/HostAbilities.js";
+export {
+  CARD_MIME_TYPE,
+  type CardLoads,
+  type CardMeta,
+  McpCard,
+} from "./cards/McpCard.js";
 export { HttpConfig } from "./http/HttpConfig.js";
 export { HttpServer, type HttpServerOptions } from "./http/HttpServer.js";
 export { ProtectedResourceMetadata } from "./http/ProtectedResourceMetadata.js";
@@ -70,6 +78,7 @@ export {
   type InputShape,
   McpTool,
   type ToolArgs,
+  type ToolAudience,
   type ToolImage,
   type ToolOutput,
   type ToolRuntime,
