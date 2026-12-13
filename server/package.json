@@ -1,6 +1,6 @@
 {
   "name": "@calypsohq/elephant-mcp-server",
-  "version": "1.9.0",
+  "version": "2.0.0",
   "mcpName": "io.github.calypso-so/elephant-mcp-server",
   "description": "Elephant: PDF AI and docs Q&A as an MCP server. Chat with your PDFs, documents and web pages from Claude, ChatGPT and Cursor, with every answer cited.",
   "type": "module",
@@ -67,14 +67,17 @@
     "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run smoke:stdio"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.5.0",
     "dotenv": "^16.3.1",
     "jose": "^6.2.17",
-    "openai": "^4.20.1",
-    "zod": "^3.22.4"
+    "openai": "^6.49.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.16",
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@types/node": "^20.10.0",
     "typescript": "^5.3.2"
   }

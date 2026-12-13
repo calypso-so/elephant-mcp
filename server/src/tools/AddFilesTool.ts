@@ -31,7 +31,7 @@ const itemSchema = z.object({
     .optional()
     .describe("Optional tags for this source."),
   metadata: z
-    .record(z.unknown())
+    .record(z.string(), z.unknown())
     .optional()
     .describe("Optional extra fields stored with this source."),
   ...bucketDestinationInputs,

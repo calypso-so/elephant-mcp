@@ -67,6 +67,7 @@ export function composeHostedServer(
         apiBaseUrl: config.apiBaseUrl,
         packageInfo,
         notices,
+        newProtocol: config.newProtocol,
       }),
   );
 

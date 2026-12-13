@@ -1,10 +1,20 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import {
+  type NodeMcpRequestHandler,
+  toNodeHandler,
+} from "@modelcontextprotocol/node";
+import {
+  type AuthInfo,
+  createMcpHandler,
+  legacyStatelessFallback,
+  type McpRequestContext,
+  type McpServer,
+} from "@modelcontextprotocol/server";
 import { AuthChallenge } from "../auth/AuthChallenge.js";
 import type { BearerAuthenticator } from "../auth/BearerAuthenticator.js";
 import type { Credential } from "../auth/Credential.js";
 import type { ProtectedResource } from "../auth/ProtectedResource.js";
+import { CallerProtocol } from "./CallerProtocol.js";
 import type { RateLimiter } from "./RateLimiter.js";
 
 export type StatelessMcpEndpointOptions<
@@ -14,6 +24,13 @@ export type StatelessMcpEndpointOptions<
   readonly authenticator: BearerAuthenticator;
   /** Shared by every endpoint of a server, so a caller's budget spans them. */
   readonly limiter: RateLimiter;
+  /**
+   * Whether the endpoint also answers the 2026-07-28 protocol, which has no
+   * handshake. Off unless said: a request on it is then refused with a 400
+   * that tells the client which versions are served, and the client falls
+   * back to the handshake, exactly as before the server could speak it.
+   */
+  readonly newProtocol?: boolean;
 };
 
 /** What one request to an endpoint came to: a served principal, or a refusal. */
@@ -21,6 +38,8 @@ export type EndpointOutcome = {
   readonly principal?: string;
   /** Why authentication refused the request; see AuthChallenge.logReason. */
   readonly refused?: string;
+  /** The protocol the request spoke, for the request log. */
+  readonly spoke?: CallerProtocol;
 };
 
 /**
@@ -31,6 +50,9 @@ export type EndpointOutcome = {
  * survives the request, so any instance can serve any call. What the server
  * holds is the subclass's to say: `serverFor` is the one step that differs
  * between products.
+ *
+ * Both protocols are served by the same `serverFor`, so a tool cannot be
+ * listed one way on the handshake protocol and another way on the new one.
  */
 export abstract class StatelessMcpEndpoint<
   Resource extends ProtectedResource = ProtectedResource,
@@ -38,11 +60,22 @@ export abstract class StatelessMcpEndpoint<
   readonly preset: Resource;
   private readonly authenticator: BearerAuthenticator;
   private readonly limiter: RateLimiter;
+  private readonly serve: NodeMcpRequestHandler;
 
   constructor(options: StatelessMcpEndpointOptions<Resource>) {
     this.preset = options.preset;
     this.authenticator = options.authenticator;
     this.limiter = options.limiter;
+    const build = (request: McpRequestContext) =>
+      this.serverFor(StatelessMcpEndpoint.callerOf(request.authInfo));
+    this.serve = toNodeHandler(
+      options.newProtocol
+        ? createMcpHandler(build, { onerror: StatelessMcpEndpoint.report })
+        : {
+            fetch: legacyStatelessFallback(build, StatelessMcpEndpoint.report),
+          },
+      { onerror: StatelessMcpEndpoint.report },
+    );
   }
 
   /** The MCP server for one authenticated caller, built for this request. */
@@ -54,39 +87,53 @@ export abstract class StatelessMcpEndpoint<
     res: ServerResponse,
     body: unknown,
   ): Promise<EndpointOutcome> {
+    const spoke = CallerProtocol.of(req.headers, body);
     const result = await this.authenticator.authenticate(
       req.headers.authorization,
       this.preset,
     );
     if (result instanceof AuthChallenge) {
       StatelessMcpEndpoint.refuse(res, result);
-      return { refused: result.logReason() };
+      return { refused: result.logReason(), spoke };
     }
     const decision = this.limiter.take(result.principal);
     if (!decision.allowed) {
       StatelessMcpEndpoint.throttle(res, decision.retryAfterSeconds);
-      return { principal: result.principal };
+      return { principal: result.principal, spoke };
     }
-    await this.serve(req, res, body, result);
-    return { principal: result.principal };
+    await this.serve(
+      Object.assign(req, { auth: StatelessMcpEndpoint.pass(result) }),
+      res,
+      body,
+    );
+    return { principal: result.principal, spoke };
   }
 
-  private async serve(
-    req: IncomingMessage,
-    res: ServerResponse,
-    body: unknown,
-    credential: Credential,
-  ): Promise<void> {
-    const server = await this.serverFor(credential);
-    const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-    });
-    res.on("close", () => {
-      void transport.close();
-      void server.close();
-    });
-    await server.connect(transport);
-    await transport.handleRequest(req, res, body);
+  /**
+   * The caller, in the form the MCP library carries from a request to the
+   * server built for it. The library reads nothing from it: it is handed
+   * back to `callerOf` untouched.
+   */
+  private static pass(credential: Credential): AuthInfo {
+    return {
+      token: "",
+      clientId: credential.principal,
+      scopes: [...credential.scopes],
+      extra: { credential },
+    };
+  }
+
+  private static callerOf(passed: AuthInfo | undefined): Credential {
+    const credential = passed?.extra?.credential;
+    if (!credential) throw new Error("A request reached MCP with no caller.");
+    return credential as Credential;
+  }
+
+  private static report(error: Error): void {
+    // A request the library refused is the caller's doing, and the request
+    // log already says so (`era`, `refusal`); only our own failures go here.
+    if (error.message.startsWith("Rejected inbound request")) return;
+    console.error("Unhandled request error:", error);
   }
 
   private static refuse(res: ServerResponse, challenge: AuthChallenge): void {

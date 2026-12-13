@@ -98,6 +98,9 @@ export class HttpServer {
         // Set on a 401/403 only: without it a refusal for a missing token and
         // one for a rejected token are the same log line.
         auth: outcome?.refused,
+        // The protocol version and method the caller sent, and how the MCP
+        // library reads the request. Never its params.
+        ...outcome?.spoke,
         ms: Date.now() - started,
         ua: req.headers["user-agent"],
       });

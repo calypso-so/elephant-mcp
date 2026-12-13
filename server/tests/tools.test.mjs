@@ -1027,11 +1027,10 @@ test("elephant-add-files makes up a batch key when none is given", async () => {
 
 test("a canonical Calypso name is not callable", async () => {
   const client = await connect(ToolPresetRegistry.elephant);
-  const result = await client.callTool({
-    name: "calypso-agent",
-    arguments: { prompt: "x" },
-  });
-  assert.equal(result.isError, true);
+  await assert.rejects(
+    client.callTool({ name: "calypso-agent", arguments: { prompt: "x" } }),
+    /Tool calypso-agent not found/,
+  );
 });
 
 test("presets have unique paths and resource URLs", () => {

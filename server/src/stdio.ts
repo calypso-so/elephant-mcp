@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { loadAgentCatalog } from "./calypso/AgentCatalogLoader.js";
 import { loadKnowledgeInventory } from "./calypso/KnowledgeInventory.js";
 import { createElephantMcpServer } from "./ElephantMcpServer.js";

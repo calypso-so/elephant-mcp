@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { CARD_MIME_TYPE, type McpCard } from "./McpCard.js";
 
 const CARD_SCHEME = "ui://";

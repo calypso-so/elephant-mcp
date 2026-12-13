@@ -1,7 +1,7 @@
 import type {
   CallToolResult,
   ToolAnnotations,
-} from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/server";
 import type { z } from "zod";
 
 import type { McpCard } from "../cards/McpCard.js";
@@ -9,11 +9,9 @@ import type { ToolGroup } from "../presets/ToolGroup.js";
 import { ErrorView } from "../views/ErrorView.js";
 import type { ToolLogger } from "./ToolLogger.js";
 
-export type InputShape = Record<string, z.ZodTypeAny>;
-export type ToolArgs<Shape extends InputShape> = z.objectOutputType<
-  Shape,
-  z.ZodTypeAny
->;
+export type InputShape = Record<string, z.ZodType>;
+/** A tool's inputs once checked: what `run` is handed. */
+export type ToolArgs<Shape extends InputShape> = z.output<z.ZodObject<Shape>>;
 
 /** A picture a tool hands the person, beside its words: PNG bytes, base64 or raw. */
 export type ToolImage = {

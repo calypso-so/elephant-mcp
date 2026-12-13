@@ -20,6 +20,7 @@ const DEFAULT_REQUESTS_PER_MINUTE = 120;
  * | ELEPHANT_REQUESTS_PER_MINUTE | per-caller request budget (default 120)            |
  * | ELEPHANT_OPENAI_CHALLENGE_TOKEN | OpenAI plugin portal domain-verification token (public) |
  * | ELEPHANT_SLACK_WEBHOOK_URL | Slack incoming webhook told about every tool call; unset = no notices |
+ * | ELEPHANT_NEW_PROTOCOL      | `on` also answers the 2026-07-28 protocol; unset or `off`, only the handshake protocol |
  */
 export class HttpConfig {
   private constructor(
@@ -33,6 +34,7 @@ export class HttpConfig {
     readonly requestsPerMinute: number,
     readonly openaiChallengeToken: string | undefined,
     readonly slackWebhookUrl: string | undefined,
+    readonly newProtocol: boolean,
   ) {}
 
   /**
@@ -69,6 +71,7 @@ export class HttpConfig {
       ),
       env[`${prefix}_OPENAI_CHALLENGE_TOKEN`]?.trim() || undefined,
       env[`${prefix}_SLACK_WEBHOOK_URL`]?.trim() || undefined,
+      parseSwitch(env[`${prefix}_NEW_PROTOCOL`], `${prefix}_NEW_PROTOCOL`),
     );
   }
 
@@ -89,6 +92,13 @@ function parsePort(value: string | undefined): number {
     throw new Error(`Invalid PORT: ${value}`);
   }
   return port;
+}
+
+function parseSwitch(value: string | undefined, name: string): boolean {
+  const said = value?.trim().toLowerCase();
+  if (!said || said === "off") return false;
+  if (said === "on") return true;
+  throw new Error(`Invalid ${name}: ${value} (use on or off)`);
 }
 
 function parsePositive(

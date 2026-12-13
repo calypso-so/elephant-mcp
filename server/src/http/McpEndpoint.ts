@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 
 import type { BearerAuthenticator } from "../auth/BearerAuthenticator.js";
 import type { Credential } from "../auth/Credential.js";
@@ -30,6 +30,8 @@ export type McpEndpointOptions = {
   readonly packageInfo: PackageInfo;
   /** Told after each tool call; absent (the HTTP tests), nobody is told. */
   readonly notices?: UsageNotices;
+  /** Also answer the 2026-07-28 protocol; see StatelessMcpEndpoint. */
+  readonly newProtocol?: boolean;
 };
 
 /**

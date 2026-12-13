@@ -56,7 +56,7 @@ const inputSchema = {
     .optional()
     .describe("Optional tags to organise the source."),
   metadata: z
-    .record(z.unknown())
+    .record(z.string(), z.unknown())
     .optional()
     .describe("Optional extra fields stored with the source."),
   ...bucketDestinationInputs,

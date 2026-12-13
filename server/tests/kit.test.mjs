@@ -4,7 +4,6 @@ import { test } from "node:test";
 import * as kit from "@calypsohq/elephant-mcp-server/kit";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 // The kit is what another Calypso MCP server builds on. These tests stand one
@@ -16,6 +15,7 @@ const {
   BearerAuthenticator,
   HttpConfig,
   HttpServer,
+  McpServer,
   McpTool,
   ProtectedResourceMetadata,
   RateLimiter,
@@ -105,6 +105,7 @@ test("the package exports the kit under its own name, and nothing else", () => {
     "HttpServer",
     "JwtGrantStrategy",
     "McpCard",
+    "McpServer",
     "McpTool",
     "NoUsageNotices",
     "PostBudget",

@@ -1,4 +1,4 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from "@modelcontextprotocol/server";
 import type { GrantFacts } from "./auth/Credential.js";
 import { GrantScopes } from "./auth/GrantScopes.js";
 import type { AgentCatalogSnapshot } from "./calypso/AgentCatalog.js";

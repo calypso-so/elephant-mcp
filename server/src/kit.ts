@@ -10,6 +10,10 @@
  * Elephant server proper.
  */
 
+// The MCP server class a product builds on, from the one copy of the MCP
+// library the kit is built on. A product that brought its own copy would hand
+// the kit a server the kit does not recognise.
+export { McpServer } from "@modelcontextprotocol/server";
 export { ApiKeyStrategy } from "./auth/ApiKeyStrategy.js";
 export { AuthChallenge } from "./auth/AuthChallenge.js";
 export type { AuthStrategy } from "./auth/AuthStrategy.js";
@@ -41,6 +45,7 @@ export {
   type CardMeta,
   McpCard,
 } from "./cards/McpCard.js";
+export type { CallerProtocol } from "./http/CallerProtocol.js";
 export { HttpConfig } from "./http/HttpConfig.js";
 export { HttpServer, type HttpServerOptions } from "./http/HttpServer.js";
 export { ProtectedResourceMetadata } from "./http/ProtectedResourceMetadata.js";

@@ -115,6 +115,15 @@ import { McpTool, StatelessMcpEndpoint, ToolGroup, ToolPreset } from "@calypsohq
 
 `tests/kit.test.mjs` stands a toy server up from the kit alone and pins the list of exports.
 
+Since 2.0.0 the kit is built on the MCP TypeScript library 2.x (`@modelcontextprotocol/server`)
+and zod 4. A product takes `McpServer` from the kit, not from the library, so the two share one
+copy of it, and writes its tools' inputs with zod 4. How those inputs are listed to a client is
+the kit's to say (`ListedSchema`): JSON Schema draft-07, as it has always been.
+
+An endpoint serves the handshake protocol every client speaks (up to 2025-11-25) exactly as
+before. Built with `newProtocol: true` it also answers the 2026-07-28 protocol, which has no
+handshake, from the same `serverFor`. `tests/protocols.test.mjs` talks to one endpoint both ways.
+
 ## MCP Registry
 
 The server is listed in the official [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.calypso-so/elephant-mcp-server`. [`server.json`](./server.json) is what the registry holds: the hosted endpoint and this npm package.

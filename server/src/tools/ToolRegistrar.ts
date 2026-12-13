@@ -1,5 +1,6 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/server";
 import { CardRegistrar } from "../cards/CardRegistrar.js";
+import { ListedSchema } from "./ListedSchema.js";
 import type {
   InputShape,
   McpTool,
@@ -26,10 +27,10 @@ export type ToolCallReport = {
  *
  * The one place a tool's name, wording, schemas, annotations, file inputs,
  * card and audience are handed to the SDK, so every Calypso server lists its
- * tools the same way. A tool's card is published with it. `observe` hears
- * how each call went once it has its result: the tool's own error handling
- * has already turned a failure into an `isError` result, so the outcome is
- * read from that.
+ * tools the same way. How the inputs are listed is `ListedSchema`'s to say.
+ * A tool's card is published with it. `observe` hears how each call went
+ * once it has its result: the tool's own error handling has already turned a
+ * failure into an `isError` result, so the outcome is read from that.
  */
 export const ToolRegistrar = {
   register<Context extends ToolRuntime>(
@@ -46,8 +47,10 @@ export const ToolRegistrar = {
       {
         title: tool.title,
         description: tool.description,
-        inputSchema: tool.inputSchema,
-        ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
+        inputSchema: ListedSchema.of(tool.inputSchema),
+        ...(tool.outputSchema
+          ? { outputSchema: ListedSchema.of(tool.outputSchema) }
+          : {}),
         annotations: tool.annotations,
         ...(meta ? { _meta: meta } : {}),
       },
