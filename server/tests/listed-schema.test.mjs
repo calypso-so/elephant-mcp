@@ -130,13 +130,16 @@ test("inputs are listed as JSON Schema draft-07, closed to what they do not name
   });
 });
 
-test("a tool with no inputs lists an empty, closed object", () => {
+test("a tool with no inputs lists an empty object that forbids nothing", () => {
+  // As the 1.x library listed it. A host that checks a call against the
+  // listing must keep letting through an argument a model made up.
   assert.deepEqual(listing({}), {
     $schema: DRAFT_07,
     type: "object",
     properties: {},
-    additionalProperties: false,
   });
+  // What such a tool gives back is still said in full.
+  assert.equal(listing({}, "output").additionalProperties, false);
 });
 
 test("an input named like a schema keyword is an input, and data is left as written", () => {

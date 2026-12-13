@@ -21,6 +21,7 @@ const SCHEMA_MAPS = new Set([
 /** Keys of a schema whose value is data, not a schema to rewrite. */
 const DATA = new Set(["enum", "const", "default", "examples", "required"]);
 const LARGEST_WHOLE_NUMBER = Number.MAX_SAFE_INTEGER;
+const DRAFT_07 = "http://json-schema.org/draft-07/schema#";
 
 /** One schema per shape: a tool is registered again on every request. */
 const listed = new WeakMap<InputShape, Listed<InputShape>>();
@@ -40,10 +41,15 @@ export const ListedSchema = {
     if (known) return known as Listed<Shape>;
     const schema = z.object(shape);
     const listings = new Map<Direction, JsonSchema>();
+    const takesNothing = Object.keys(shape).length === 0;
     const listing = (io: Direction): JsonSchema => {
       const written =
         listings.get(io) ??
-        ListedSchema.shown(z.toJSONSchema(schema, { target: "draft-7", io }));
+        (takesNothing && io === "input"
+          ? ListedSchema.noInputs()
+          : ListedSchema.shown(
+              z.toJSONSchema(schema, { target: "draft-7", io }),
+            ));
       listings.set(io, written);
       return written;
     };
@@ -58,6 +64,16 @@ export const ListedSchema = {
     };
     listed.set(shape, made as Listed<InputShape>);
     return made;
+  },
+
+  /**
+   * The listing of a tool that takes no inputs. It names no properties and
+   * does not forbid others: that is how such a tool has always been listed,
+   * and a host that checks a call against the listing keeps letting through
+   * an argument a model made up, which the call then drops.
+   */
+  noInputs(): JsonSchema {
+    return { $schema: DRAFT_07, type: "object", properties: {} };
   },
 
   /**
