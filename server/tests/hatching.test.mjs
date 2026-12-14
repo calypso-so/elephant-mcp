@@ -103,6 +103,7 @@ test("the session instructions describe Elephant; they do not tell the assistant
     assert.doesNotMatch(text, /name no product|names of your own/i);
     assert.doesNotMatch(text, /do not add steps|as they are written/i);
     assert.doesNotMatch(text, /Calypso/);
+    assert.doesNotMatch(text, /upgrade|plan's limit|exactly as written/i);
   }
 });
 
