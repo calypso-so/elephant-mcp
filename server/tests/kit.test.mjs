@@ -118,6 +118,7 @@ test("the package exports the kit under its own name, and nothing else", () => {
     "ToolLogger",
     "ToolPreset",
     "ToolRegistrar",
+    "ToolRound",
     "asRecord",
     "numberOrUndefined",
     "plainText",

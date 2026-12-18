@@ -106,8 +106,20 @@ its own tools.
 A tool can also bring a card, a small page a host that supports MCP Apps draws beside the tool's
 result. The card is an `McpCard`; the tool names it (`card`), may be for its card alone
 (`audience: "card"`), and hands the card what the model should not read through its output's
-`forCard`. Elephant itself has no cards, and a tool that uses none of this is listed exactly as
-before:
+`forCard`.
+
+A tool can also put a question to the person through their own app, and go on only with their
+answer: its output is `{ ask }` (a message and a small form), the app shows it outside the
+conversation, and the app calls the tool again with what the person did. That second call's
+`round` (`ToolRound`) carries the answer. Only an app that says, on the request itself, that it
+shows such questions is asked (`round.canAsk`), which is said on the 2026-07-28 protocol alone;
+any other caller gets whatever the tool answers without asking. `serverFor` is told the same
+(`caller.asks`), so a product can list a tool as it will behave for that caller. The endpoint keeps nothing
+between the two calls, so what a tool must recognise goes out as the question's `state` and comes
+back through the caller: a tool that acts on it signs it first.
+
+Elephant itself has no cards and asks no questions, and a tool that uses none of this is listed
+exactly as before:
 
 ```ts
 import { McpTool, StatelessMcpEndpoint, ToolGroup, ToolPreset } from "@calypsohq/elephant-mcp-server/kit";

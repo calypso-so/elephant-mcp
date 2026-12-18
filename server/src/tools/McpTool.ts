@@ -1,13 +1,16 @@
-import type {
-  CallToolResult,
-  ToolAnnotations,
+import {
+  type CallToolResult,
+  type InputRequiredResult,
+  inputRequired,
+  type ToolAnnotations,
 } from "@modelcontextprotocol/server";
-import type { z } from "zod";
+import { z } from "zod";
 
 import type { McpCard } from "../cards/McpCard.js";
 import type { ToolGroup } from "../presets/ToolGroup.js";
 import { ErrorView } from "../views/ErrorView.js";
 import type { ToolLogger } from "./ToolLogger.js";
+import { type ToolQuestion, ToolRound } from "./ToolRound.js";
 
 export type InputShape = Record<string, z.ZodType>;
 /** A tool's inputs once checked: what `run` is handed. */
@@ -47,6 +50,14 @@ export type ToolOutput =
       readonly image?: ToolImage;
       readonly forCard?: Record<string, unknown>;
     };
+
+/**
+ * What a tool returns in place of a result when it has a question for the
+ * person first, put through their app. The app calls the tool again with the
+ * answer, and that call's `round` carries it. A tool asks only when its round
+ * says it can.
+ */
+export type ToolAsk = { readonly ask: ToolQuestion };
 
 /** What every tool is handed, whatever else its product adds: a logger. */
 export type ToolRuntime = { readonly log: ToolLogger };
@@ -103,10 +114,16 @@ export abstract class McpTool<
   /** First words of the error a failed call returns. */
   protected abstract readonly failure: string;
 
+  /**
+   * `round` is where the call stands in an exchange with the person: whether
+   * the caller's app can be asked a question, and the answer to one already
+   * asked. A tool that never asks leaves it out.
+   */
   protected abstract run(
     args: ToolArgs<Shape>,
     context: Context,
-  ): Promise<ToolOutput>;
+    round: ToolRound,
+  ): Promise<ToolOutput | ToolAsk>;
 
   /**
    * The whole text of a failure a product words itself, or null to keep the
@@ -117,9 +134,15 @@ export abstract class McpTool<
     return null;
   }
 
-  async call(args: ToolArgs<Shape>, context: Context): Promise<CallToolResult> {
+  async call(
+    args: ToolArgs<Shape>,
+    context: Context,
+    round: ToolRound = ToolRound.PLAIN,
+  ): Promise<CallToolResult | InputRequiredResult> {
     try {
-      return McpTool.result(await this.run(args, context));
+      const output = await this.run(args, context, round);
+      if ("ask" in output) return McpTool.question(output.ask, round);
+      return McpTool.result(output);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       const worded = this.failureText(error);
@@ -137,6 +160,29 @@ export abstract class McpTool<
         ],
       };
     }
+  }
+
+  /**
+   * The question, in the form the caller's app is handed it. Asking an app
+   * that cannot show it would leave the call with no answer at all, so that
+   * is the tool's failure, said here, and not a request left hanging.
+   */
+  private static question(
+    ask: ToolQuestion,
+    round: ToolRound,
+  ): InputRequiredResult {
+    if (!round.canAsk) {
+      throw new Error("The app cannot put a question to the person.");
+    }
+    return inputRequired({
+      inputRequests: {
+        [ask.key]: inputRequired.elicit({
+          message: ask.message,
+          requestedSchema: z.object(ask.fields),
+        }),
+      },
+      ...(ask.state === undefined ? {} : { requestState: ask.state }),
+    });
   }
 
   private static result(output: ToolOutput): CallToolResult {

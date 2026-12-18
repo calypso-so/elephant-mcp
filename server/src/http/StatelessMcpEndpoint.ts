@@ -14,6 +14,7 @@ import { AuthChallenge } from "../auth/AuthChallenge.js";
 import type { BearerAuthenticator } from "../auth/BearerAuthenticator.js";
 import type { Credential } from "../auth/Credential.js";
 import type { ProtectedResource } from "../auth/ProtectedResource.js";
+import { ToolRound } from "../tools/ToolRound.js";
 import { CallerProtocol } from "./CallerProtocol.js";
 import type { RateLimiter } from "./RateLimiter.js";
 
@@ -31,6 +32,18 @@ export type StatelessMcpEndpointOptions<
    * back to the handshake, exactly as before the server could speak it.
    */
   readonly newProtocol?: boolean;
+};
+
+/**
+ * What the caller's app said, on the request being served, that it can do.
+ * A product reads it to list a tool as it will behave for this caller.
+ */
+export type CallerAbilities = {
+  /**
+   * Whether the app can put a tool's question to the person (see
+   * `ToolRound`). False for every caller on the handshake protocol.
+   */
+  readonly asks: boolean;
 };
 
 /** What one request to an endpoint came to: a served principal, or a refusal. */
@@ -67,7 +80,10 @@ export abstract class StatelessMcpEndpoint<
     this.authenticator = options.authenticator;
     this.limiter = options.limiter;
     const build = (request: McpRequestContext) =>
-      this.serverFor(StatelessMcpEndpoint.callerOf(request.authInfo));
+      this.serverFor(
+        StatelessMcpEndpoint.callerOf(request.authInfo),
+        StatelessMcpEndpoint.abilitiesOf(request.authInfo),
+      );
     this.serve = toNodeHandler(
       options.newProtocol
         ? createMcpHandler(build, { onerror: StatelessMcpEndpoint.report })
@@ -78,8 +94,14 @@ export abstract class StatelessMcpEndpoint<
     );
   }
 
-  /** The MCP server for one authenticated caller, built for this request. */
-  protected abstract serverFor(credential: Credential): Promise<McpServer>;
+  /**
+   * The MCP server for one authenticated caller, built for this request.
+   * `caller` is what their app can do, for a product whose tools differ by it.
+   */
+  protected abstract serverFor(
+    credential: Credential,
+    caller: CallerAbilities,
+  ): Promise<McpServer>;
 
   /** Who was served, or why the request was refused. */
   async handle(
@@ -101,8 +123,11 @@ export abstract class StatelessMcpEndpoint<
       StatelessMcpEndpoint.throttle(res, decision.retryAfterSeconds);
       return { principal: result.principal, spoke };
     }
+    const caller: CallerAbilities = {
+      asks: spoke.era === "modern" && StatelessMcpEndpoint.asks(body),
+    };
     await this.serve(
-      Object.assign(req, { auth: StatelessMcpEndpoint.pass(result) }),
+      Object.assign(req, { auth: StatelessMcpEndpoint.pass(result, caller) }),
       res,
       body,
     );
@@ -114,13 +139,29 @@ export abstract class StatelessMcpEndpoint<
    * server built for it. The library reads nothing from it: it is handed
    * back to `callerOf` untouched.
    */
-  private static pass(credential: Credential): AuthInfo {
+  private static pass(
+    credential: Credential,
+    caller: CallerAbilities,
+  ): AuthInfo {
     return {
       token: "",
       clientId: credential.principal,
       scopes: [...credential.scopes],
-      extra: { credential },
+      extra: { credential, caller },
     };
+  }
+
+  private static abilitiesOf(passed: AuthInfo | undefined): CallerAbilities {
+    return (passed?.extra?.caller as CallerAbilities) ?? { asks: false };
+  }
+
+  /** Whether one request's envelope says its app shows questions. */
+  private static asks(body: unknown): boolean {
+    if (!body || typeof body !== "object" || Array.isArray(body)) return false;
+    const params = (body as { params?: unknown }).params;
+    return params && typeof params === "object"
+      ? ToolRound.showsQuestions((params as { _meta?: unknown })._meta)
+      : false;
   }
 
   private static callerOf(passed: AuthInfo | undefined): Credential {

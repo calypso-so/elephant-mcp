@@ -51,6 +51,7 @@ export { HttpServer, type HttpServerOptions } from "./http/HttpServer.js";
 export { ProtectedResourceMetadata } from "./http/ProtectedResourceMetadata.js";
 export { RateLimiter } from "./http/RateLimiter.js";
 export {
+  type CallerAbilities,
   type EndpointOutcome,
   StatelessMcpEndpoint,
   type StatelessMcpEndpointOptions,
@@ -83,6 +84,7 @@ export {
   type InputShape,
   McpTool,
   type ToolArgs,
+  type ToolAsk,
   type ToolAudience,
   type ToolImage,
   type ToolOutput,
@@ -90,5 +92,11 @@ export {
 } from "./tools/McpTool.js";
 export { ToolLogger } from "./tools/ToolLogger.js";
 export { type ToolCallReport, ToolRegistrar } from "./tools/ToolRegistrar.js";
+export {
+  type QuestionFields,
+  type ToolAnswer,
+  type ToolQuestion,
+  ToolRound,
+} from "./tools/ToolRound.js";
 export { ErrorView } from "./views/ErrorView.js";
 export { plainText, present } from "./views/viewFields.js";
