@@ -257,10 +257,12 @@ test("a ChatGPT attachment is imported by Calypso from its download link", async
   assert.equal(result.isError, undefined, text(result));
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, `${API_BASE}/knowledge/files/import-url`);
+  // The import endpoint reads ids and slugs only: sent as `bucket`, the
+  // shortcut was refused with `bucket_required`.
   assert.deepEqual(calls[0].body, {
     url: "https://files.oaiusercontent.test/abc?sig=1",
     title: "Price list.pdf",
-    bucket: "sales",
+    bucket_slugs: ["sales"],
   });
   assert.equal(JSON.parse(text(result)).file.id, "k1");
 });

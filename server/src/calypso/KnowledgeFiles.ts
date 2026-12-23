@@ -2,6 +2,7 @@ import {
   type BucketDestination,
   bucketFields,
   hasBucketDestination,
+  slugOnlyBucketFields,
 } from "./BucketDestination.js";
 import type { CalypsoApiClient } from "./CalypsoApiClient.js";
 import { compactStrings } from "./coerce.js";
@@ -119,7 +120,8 @@ export class KnowledgeFiles {
           ...(params.title?.trim() ? { title: params.title.trim() } : {}),
           // This endpoint takes tags as one comma-separated string.
           ...(tags ? { tags: tags.join(",") } : {}),
-          ...bucketFields(params),
+          // And buckets as ids or slugs only: it has no `bucket` field.
+          ...slugOnlyBucketFields(params),
         },
       },
     );

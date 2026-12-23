@@ -30,6 +30,31 @@ export function countBucketTargets(source: BucketDestination): number {
   );
 }
 
+/**
+ * The destination for an endpoint that has no single-bucket field, such as
+ * the import of a file by link: the `bucket` shortcut joins the slugs. Sent
+ * as `bucket`, that endpoint does not read it and answers `bucket_required`.
+ */
+export function slugOnlyBucketFields(
+  source: BucketDestination,
+): Record<string, unknown> {
+  const bucketIds = compactStrings(source.bucketIds);
+  const bucket = String(source.bucket || "").trim();
+  const bucketSlugs = [
+    ...new Set([
+      ...(compactStrings(source.bucketSlugs) ?? []),
+      ...(bucket ? [bucket] : []),
+    ]),
+  ];
+  return {
+    ...(bucketIds ? { bucket_ids: bucketIds } : {}),
+    ...(bucketSlugs.length > 0 ? { bucket_slugs: bucketSlugs } : {}),
+    ...(typeof source.createMissingBuckets === "boolean"
+      ? { create_missing_buckets: source.createMissingBuckets }
+      : {}),
+  };
+}
+
 /** The destination as the snake_case fields the upload endpoints take. */
 export function bucketFields(
   source: BucketDestination,

@@ -128,6 +128,29 @@ test("uploadKnowledgeFile dispatches sourceUrl to the import endpoint", async ()
       assert.equal(result.file.id, "k2");
       assert.equal(calls.length, 1);
       assert.ok(calls[0].url.endsWith("/knowledge/files/import-url"));
+      const body = JSON.parse(calls[0].init.body);
+      assert.deepEqual(body.bucket_slugs, ["docs"]);
+      assert.equal("bucket" in body, false);
+    },
+  );
+});
+
+test("a link import joins the bucket shortcut to the slugs, once each", async () => {
+  await withMockedFetch(
+    () => jsonResponse({ knowledge_id: "k3", ingestion_status: "queued" }, 201),
+    async (calls) => {
+      await importKnowledgeFileFromUrl(CONFIG, {
+        sourceUrl: "https://example.com/doc.pdf",
+        bucket: " extra ",
+        bucketSlugs: ["docs", "extra"],
+        bucketIds: ["b1"],
+        createMissingBuckets: true,
+      });
+      const body = JSON.parse(calls[0].init.body);
+      assert.deepEqual(body.bucket_slugs, ["docs", "extra"]);
+      assert.deepEqual(body.bucket_ids, ["b1"]);
+      assert.equal(body.create_missing_buckets, true);
+      assert.equal("bucket" in body, false);
     },
   );
 });
