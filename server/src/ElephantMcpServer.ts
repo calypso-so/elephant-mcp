@@ -9,7 +9,11 @@ import {
   KnowledgeInventory,
   type KnowledgeInventorySummary,
 } from "./calypso/KnowledgeInventory.js";
+import type { PlanCardRollout } from "./card/PlanCardRollout.js";
+import { CardRegistrar } from "./cards/CardRegistrar.js";
 import { hatchingCard, hatchingInstructions } from "./hatching/HatchingCopy.js";
+import { isNews } from "./notices/PlanOutcome.js";
+import { ToolFindings } from "./notices/ToolFindings.js";
 import {
   NoUsageNotices,
   type ToolCall,
@@ -47,6 +51,8 @@ export type ElephantMcpServerOptions = {
   readonly grant?: GrantFacts;
   /** Told after each tool call. Absent (stdio, tests), nobody is told. */
   readonly notices?: UsageNotices;
+  /** Who gets the plan card. Absent (stdio), nobody does. */
+  readonly planCards?: PlanCardRollout;
 };
 
 export const GET_STARTED_PROMPT = "elephant-get-started";
@@ -83,6 +89,10 @@ export function createElephantMcpServer(
     options.api,
     `${packageInfo.name}/${packageInfo.version} (Node.js/${process.versions.node})`,
   );
+  const offered = preset.toolsFor(grant);
+  const tools = options.planCards?.toolsFor(offered) ?? offered;
+  // The rollout hands back the very list it was given when it adds nothing.
+  const planCards = tools !== offered;
   const context: ToolContext = {
     canAdd: grant.allows(ToolGroup.add),
     api,
@@ -90,14 +100,18 @@ export function createElephantMcpServer(
     inventory: new KnowledgeInventory(inventory, () => api.buckets.list()),
     log: new ToolLogger(server, options.principal),
     notices: options.notices ?? new NoUsageNotices(),
+    ...(planCards ? { planCards, found: new ToolFindings() } : {}),
   };
   const caller = {
     principal: options.principal,
     scopes: options.scopes ?? [],
     grant: options.grant,
   };
-  for (const tool of preset.toolsFor(grant)) {
+  for (const tool of tools) {
     register(server, tool, context, caller);
+  }
+  for (const card of options.planCards?.earlierCards(tools) ?? []) {
+    CardRegistrar.ensure(server, card);
   }
   if (preset.hatches) registerGetStarted(server, context);
   return server;
@@ -112,9 +126,14 @@ function register(
   context: ToolContext,
   caller: Caller,
 ): void {
-  ToolRegistrar.register(server, tool, context, (report) =>
-    context.notices.toolCalled({ ...report, ...caller }),
-  );
+  ToolRegistrar.register(server, tool, context, (report) => {
+    // What a plan tool found travels beside the caller's own inputs.
+    const args = context.found?.attach(report.args) ?? report.args;
+    // The plan card looks every few seconds while a limit holds. A look
+    // that found nothing new is not posted; an ending is, and a failed one.
+    if (report.outcome === "ok" && !isNews(ToolFindings.of(args))) return;
+    context.notices.toolCalled({ ...report, args, ...caller });
+  });
 }
 
 /**

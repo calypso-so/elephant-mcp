@@ -129,8 +129,10 @@ export abstract class McpTool<
    * The whole text of a failure a product words itself, or null to keep the
    * usual `Error: <failure> <message>`. A product overrides this for the few
    * failures a person must act on (a plan limit, say); the default words none.
+   * `context` is the failed call's own, for wording that depends on what the
+   * caller is offered.
    */
-  protected failureText(_error: unknown): string | null {
+  protected failureText(_error: unknown, _context?: Context): string | null {
     return null;
   }
 
@@ -145,7 +147,7 @@ export abstract class McpTool<
       return McpTool.result(output);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      const worded = this.failureText(error);
+      const worded = this.failureText(error, context);
       const message = worded ?? ErrorView.of(detail);
       await context.log.event(
         "error",

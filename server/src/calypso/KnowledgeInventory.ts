@@ -25,7 +25,8 @@ const EMPTY_SUMMARY: KnowledgeInventorySummary = Object.freeze({
   isEmpty: true,
 });
 
-function isActive(status: string | undefined): boolean {
+/** A bucket that is in use: not archived, and not being deleted. */
+export function isActiveBucket(status: string | undefined): boolean {
   return (status ?? "active").toLowerCase() === "active";
 }
 
@@ -33,7 +34,7 @@ function isActive(status: string | undefined): boolean {
 export function summarizeKnowledge(
   list: KnowledgeBucketList,
 ): KnowledgeInventorySummary {
-  const active = list.buckets.filter((bucket) => isActive(bucket.status));
+  const active = list.buckets.filter((bucket) => isActiveBucket(bucket.status));
   const readyFileCount = active.reduce(
     (total, bucket) =>
       total +

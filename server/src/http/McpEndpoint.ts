@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 
 import type { BearerAuthenticator } from "../auth/BearerAuthenticator.js";
 import type { Credential } from "../auth/Credential.js";
+import type { PlanCardRollout } from "../card/PlanCardRollout.js";
 import {
   createElephantMcpServer,
   type PackageInfo,
@@ -30,6 +31,8 @@ export type McpEndpointOptions = {
   readonly packageInfo: PackageInfo;
   /** Told after each tool call; absent (the HTTP tests), nobody is told. */
   readonly notices?: UsageNotices;
+  /** Who gets the plan card. Absent, nobody does. */
+  readonly planCards?: PlanCardRollout;
   /** Also answer the 2026-07-28 protocol; see StatelessMcpEndpoint. */
   readonly newProtocol?: boolean;
 };
@@ -67,6 +70,7 @@ export class McpEndpoint extends StatelessMcpEndpoint<ToolPreset> {
       scopes: credential.scopes,
       grant: credential.grant,
       notices: this.options.notices,
+      planCards: this.options.planCards,
     });
   }
 }

@@ -84,6 +84,7 @@ export class AskTool extends ElephantTool<typeof inputSchema> {
     openWorldHint: false,
   };
   protected readonly failure = "Elephant could not answer.";
+  protected override readonly takesAQuestion = true;
 
   protected async run(
     args: ToolArgs<typeof inputSchema>,

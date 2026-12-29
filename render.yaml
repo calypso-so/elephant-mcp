@@ -23,6 +23,13 @@ services:
       # "off" or unset, only the handshake protocol is answered.
       - key: ELEPHANT_NEW_PROTOCOL
         value: "on"
+      # "on": a question about the user's answers, storage or plan brings the
+      # plan card (two more tools: elephant-usage, and elephant-usage-watch
+      # for the card alone), and a plan limit's text points the assistant at
+      # it. Empty or anything else, every tool list, answer and post is the
+      # one before the card. It needs GET /v1/knowledge/usage on the API.
+      - key: ELEPHANT_PLAN_CARDS
+        value: ""
       # OpenAI plugin portal domain verification. Public: the server serves it
       # at /.well-known/openai-apps-challenge.
       - key: ELEPHANT_OPENAI_CHALLENGE_TOKEN

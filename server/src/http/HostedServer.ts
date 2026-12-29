@@ -5,7 +5,9 @@ import type { AuthStrategy } from "../auth/AuthStrategy.js";
 import { BearerAuthenticator } from "../auth/BearerAuthenticator.js";
 import { JwtGrantStrategy } from "../auth/JwtGrantStrategy.js";
 import { TokenCipher } from "../auth/TokenCipher.js";
+import { PlanCardRollout } from "../card/PlanCardRollout.js";
 import type { PackageInfo } from "../ElephantMcpServer.js";
+import { summarizePlanCalls } from "../notices/PlanUsageSummary.js";
 import { SlackUsageNotices } from "../notices/SlackUsageNotices.js";
 import { NoUsageNotices, type UsageNotices } from "../notices/UsageNotices.js";
 import { ToolPresetRegistry } from "../presets/ToolPresetRegistry.js";
@@ -24,6 +26,9 @@ import { RateLimiter } from "./RateLimiter.js";
 export function composeHostedServer(
   config: HttpConfig,
   packageInfo: PackageInfo,
+  // ELEPHANT_PLAN_CARDS=on: a person's question about their answers or plan
+  // brings the plan card. Unset, every tool list is the one before the card.
+  planCards: PlanCardRollout = PlanCardRollout.fromEnv(process.env),
 ): HttpServer {
   const metadata = new ProtectedResourceMetadata(
     config.publicBaseUrl,
@@ -51,10 +56,16 @@ export function composeHostedServer(
   const limiter = new RateLimiter(config.requestsPerMinute);
   // One channel hears every tool call; without a webhook nobody does.
   const notices: UsageNotices = config.slackWebhookUrl
-    ? new SlackUsageNotices(config.slackWebhookUrl, {
-        version: packageInfo.version,
-        publicBaseUrl: config.publicBaseUrl,
-      })
+    ? new SlackUsageNotices(
+        config.slackWebhookUrl,
+        {
+          version: packageInfo.version,
+          publicBaseUrl: config.publicBaseUrl,
+        },
+        // The plan tools say what they found, in fixed words; every other
+        // tool is read as before.
+        { summarize: summarizePlanCalls },
+      )
     : new NoUsageNotices();
   const endpoints = ToolPresetRegistry.all().map(
     (preset) =>
@@ -67,6 +78,7 @@ export function composeHostedServer(
         apiBaseUrl: config.apiBaseUrl,
         packageInfo,
         notices,
+        planCards,
         newProtocol: config.newProtocol,
       }),
   );

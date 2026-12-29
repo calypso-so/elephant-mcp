@@ -7,6 +7,7 @@ import { KnowledgeBatches } from "./KnowledgeBatches.js";
 import { KnowledgeBuckets } from "./KnowledgeBuckets.js";
 import { KnowledgeFiles } from "./KnowledgeFiles.js";
 import { KnowledgeSearch } from "./KnowledgeSearch.js";
+import { KnowledgeUsage } from "./KnowledgeUsage.js";
 import { KnowledgeWebsites } from "./KnowledgeWebsites.js";
 
 /**
@@ -24,6 +25,7 @@ export class CalypsoApi {
   readonly bucketSources: BucketSources;
   readonly files: KnowledgeFiles;
   readonly search: KnowledgeSearch;
+  readonly usage: KnowledgeUsage;
   readonly websites: KnowledgeWebsites;
 
   /** `userAgent` identifies this server on agent calls. */
@@ -36,6 +38,7 @@ export class CalypsoApi {
     this.bucketSources = new BucketSources(client);
     this.files = new KnowledgeFiles(client);
     this.search = new KnowledgeSearch(client);
+    this.usage = new KnowledgeUsage(client);
     this.websites = new KnowledgeWebsites(client);
   }
 }

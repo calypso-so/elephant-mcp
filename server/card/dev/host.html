@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Plan card: stand-in host</title>
+<style>
+  body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 24px; background: #f4f4f5; color: #18181b; }
+  body.dark { background: #0f0f10; color: #f4f4f5; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  h2 { font-size: 13px; margin: 16px 0 6px; }
+  .note { font-size: 13px; color: #71717a; margin: 0 0 14px; max-width: 70ch; }
+  .grid { display: grid; grid-template-columns: minmax(320px, 640px) 1fr; gap: 24px; align-items: start; }
+  iframe { width: 100%; border: 0; background: transparent; }
+  pre { background: #fff; color: #18181b; border: 1px solid #e4e4e7; border-radius: 10px; padding: 12px; font-size: 12px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; margin: 0; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; font-size: 13px; }
+  button, select { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid #d4d4d8; background: #fff; color: #18181b; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Stand-in host for the plan card</h1>
+<p class="note">This page plays the host's part: it calls the usage tool as a model would, hands the result to the card over the MCP Apps bridge, and carries the card's own calls to the local server. The plan and the buckets are made up.</p>
+<div class="controls">
+  <button id="standing" type="button">Ask how things stand</button>
+  <button id="fit" type="button">Ask which plan fits</button>
+  <button id="question" type="button">Ask after a question was stopped</button>
+  <button id="reopen" type="button">Reopen with the kept result</button>
+  <label>The plan <select id="plan"><option value="healthy">Free, 62 of 100 used</option><option value="low">Free, 84 of 100 used</option><option value="month">Free, the month is used</option><option value="day">Free, the day is used</option><option value="storage">Free, the storage is full</option><option value="paidMonth">Starter, the month is used</option><option value="upgraded">moved to Starter</option></select></label>
+  <label>The buckets <select id="buckets"><option value="two">two</option><option value="many">seven</option><option value="none">none</option><option value="failing">cannot be read</option></select></label>
+  <label>Language <select id="locale"><option>en-US</option><option>es-MX</option><option>pt-BR</option></select></label>
+  <label><input type="checkbox" id="dark" /> dark</label>
+</div>
+<div class="grid">
+  <iframe id="frame" sandbox="allow-scripts" title="Plan card"></iframe>
+  <div>
+    <h2>What the model reads (the visible answer)</h2>
+    <pre id="model">…</pre>
+    <h2>Tools listed for the model, and for the card only</h2>
+    <pre id="tools">…</pre>
+    <h2>Bridge and server calls (newest first)</h2>
+    <pre id="log"></pre>
+  </div>
+</div>
+<script>
+(async () => {
+  const USAGE = "elephant-usage";
+  const frame = document.getElementById("frame");
+  const logBox = document.getElementById("log");
+  const log = (line) => {
+    logBox.textContent = `${new Date().toISOString().slice(11, 19)} ${line}\n${logBox.textContent}`.slice(0, 6000);
+  };
+  let rpcId = 1;
+  async function mcp(method, params) {
+    const res = await fetch("/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: rpcId++, method, params }),
+    });
+    const text = await res.text();
+    const data = text.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5)).pop() || text;
+    const message = JSON.parse(data);
+    if (message.error) throw new Error(message.error.message);
+    return message.result;
+  }
+  const dev = (path) => fetch(path, { method: "POST" });
+  const theme = () => (document.getElementById("dark").checked ? "dark" : "light");
+  const hostContext = () => ({
+    theme: theme(),
+    locale: document.getElementById("locale").value,
+    displayMode: "inline",
+    availableDisplayModes: ["inline"],
+  });
+
+  await mcp("initialize", {
+    protocolVersion: "2025-06-18",
+    capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } },
+    clientInfo: { name: "stand-in-host", version: "0" },
+  });
+  const { tools } = await mcp("tools/list", {});
+  const cardOnly = (tool) => tool._meta?.ui?.visibility?.join() === "app";
+  document.getElementById("tools").textContent =
+    `model: ${tools.filter((t) => !cardOnly(t)).map((t) => t.name).join(", ")}\n\ncard only: ${tools.filter(cardOnly).map((t) => t.name).join(", ") || "none"}`;
+  const uri = tools.find((tool) => tool.name === USAGE)._meta.ui.resourceUri;
+  const page = (await mcp("resources/read", { uri })).contents[0];
+  log(`card ${uri} · ${Math.round(page.text.length / 1024)} KB · csp ${JSON.stringify(page._meta.ui.csp)}`);
+
+  let result;
+  // The model's call: a question about the plan.
+  async function ask(args) {
+    result = await mcp("tools/call", { name: USAGE, arguments: args });
+    const text = result.content.find((block) => block.type === "text")?.text ?? "";
+    document.getElementById("model").textContent = text;
+    log(`host: ${USAGE} ${JSON.stringify(args)}`);
+    draw();
+  }
+  // A new document each time, as a host does when it shows a conversation again.
+  const draw = () => {
+    frame.srcdoc = page.text;
+  };
+
+  window.addEventListener("message", async (event) => {
+    if (event.source !== frame.contentWindow) return;
+    const message = event.data;
+    if (message?.jsonrpc !== "2.0") return;
+    const send = (payload) => frame.contentWindow.postMessage({ jsonrpc: "2.0", ...payload }, "*");
+    const reply = (payload) => send({ id: message.id, ...payload });
+    switch (message.method) {
+      case "ui/initialize":
+        reply({
+          result: {
+            protocolVersion: message.params?.protocolVersion ?? "2026-01-26",
+            hostInfo: { name: "stand-in-host", version: "0" },
+            hostCapabilities: { openLinks: {}, serverTools: {} },
+            hostContext: hostContext(),
+          },
+        });
+        return;
+      case "ui/notifications/initialized":
+        log("card ready; host hands over the result");
+        send({ method: "ui/notifications/tool-input", params: { arguments: {} } });
+        send({ method: "ui/notifications/tool-result", params: result });
+        return;
+      case "tools/call":
+        try {
+          const answer = await mcp("tools/call", message.params);
+          const stands = answer.isError ? "error" : (answer._meta?.plan?.limit ?? "no limit");
+          log(`card → ${message.params.name} ${JSON.stringify(message.params.arguments)} → ${stands}`);
+          reply({ result: answer });
+        } catch (error) {
+          log(`card → ${message.params.name} failed: ${error.message}`);
+          reply({ error: { code: -32000, message: error.message } });
+        }
+        return;
+      case "ui/notifications/size-changed":
+        if (message.params?.height) frame.style.height = `${message.params.height}px`;
+        return;
+      case "ui/open-link":
+        log(`card → open link ${message.params.url}`);
+        reply({ result: {} });
+        return;
+      case "ui/message":
+        log(`card → the person's next message: ${JSON.stringify(message.params.content)}`);
+        reply({ result: {} });
+        return;
+      default:
+        if (message.id !== undefined && message.method) {
+          reply({ error: { code: -32601, message: "not in the stand-in host" } });
+        }
+    }
+  });
+
+  const context = () =>
+    frame.contentWindow?.postMessage(
+      { jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: hostContext() },
+      "*",
+    );
+  document.getElementById("dark").addEventListener("change", () => {
+    document.body.classList.toggle("dark", theme() === "dark");
+    context();
+  });
+  document.getElementById("locale").addEventListener("change", context);
+  document.getElementById("plan").addEventListener("change", (event) =>
+    dev(`/dev/plan?is=${event.target.value}`).then(() =>
+      log(`host: the plan is now "${event.target.selectedOptions[0].textContent}"; ask again to draw it, or wait for a card on hold to look`)));
+  document.getElementById("buckets").addEventListener("change", (event) =>
+    dev(`/dev/buckets?are=${event.target.value}`).then(() => log(`host: the buckets are now "${event.target.selectedOptions[0].textContent}"; ask again to see it`)));
+  document.getElementById("standing").addEventListener("click", () => ask({}));
+  document.getElementById("fit").addEventListener("click", () => ask({ about: "plan" }));
+  document.getElementById("question").addEventListener("click", () =>
+    ask({ question: "What does the refund policy say about digital goods?" }));
+  document.getElementById("reopen").addEventListener("click", () => {
+    log("host: card drawn again with the result it kept");
+    draw();
+  });
+
+  await ask({});
+})().catch((error) => {
+  document.getElementById("model").textContent = `The stand-in host failed: ${error.message}`;
+});
+</script>
+</body>
+</html>

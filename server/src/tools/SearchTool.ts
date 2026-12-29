@@ -74,6 +74,7 @@ export class SearchTool extends ElephantTool<typeof inputSchema> {
     openWorldHint: false,
   };
   protected readonly failure = "Searching Elephant failed.";
+  protected override readonly takesAQuestion = true;
 
   protected async run(
     args: ToolArgs<typeof inputSchema>,

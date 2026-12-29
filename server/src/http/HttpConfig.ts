@@ -21,6 +21,9 @@ const DEFAULT_REQUESTS_PER_MINUTE = 120;
  * | ELEPHANT_OPENAI_CHALLENGE_TOKEN | OpenAI plugin portal domain-verification token (public) |
  * | ELEPHANT_SLACK_WEBHOOK_URL | Slack incoming webhook told about every tool call; unset = no notices |
  * | ELEPHANT_NEW_PROTOCOL      | `on` also answers the 2026-07-28 protocol; unset or `off`, only the handshake protocol |
+ *
+ * One more is read beside these, by the rollout it switches
+ * (`PlanCardRollout`): `ELEPHANT_PLAN_CARDS`, `on` to offer the plan card.
  */
 export class HttpConfig {
   private constructor(

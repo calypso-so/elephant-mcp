@@ -1,5 +1,5 @@
 import { CalypsoApiError } from "../calypso/CalypsoApiClient.js";
-import { billingUrl, ELEPHANT_CONSOLE_URL } from "../ElephantConsole.js";
+import { ownBillingLink } from "../ElephantConsole.js";
 import { asRecord, numberOrUndefined, trimmedString } from "./viewFields.js";
 
 type LimitKind = "month" | "day" | "storage";
@@ -96,17 +96,7 @@ export class PlanLimitView {
 
   /** The upgrade address, only when it is the console's own. */
   private link(): string {
-    const stated = trimmedString(this.facts.upgrade_url);
-    if (!stated) return billingUrl();
-    try {
-      const url = new URL(stated);
-      const own = new URL(ELEPHANT_CONSOLE_URL);
-      return url.protocol === "https:" && url.host === own.host
-        ? stated
-        : billingUrl();
-    } catch {
-      return billingUrl();
-    }
+    return ownBillingLink(trimmedString(this.facts.upgrade_url));
   }
 
   /** `2027-01-01T00:00:00Z` as "1 January 2027", in UTC. */

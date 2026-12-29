@@ -1,6 +1,6 @@
 {
   "name": "@calypsohq/elephant-mcp-server",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "mcpName": "io.github.calypso-so/elephant-mcp-server",
   "description": "Elephant: PDF AI and docs Q&A as an MCP server. Chat with your PDFs, documents and web pages from Claude, ChatGPT and Cursor, with every answer cited.",
   "type": "module",
@@ -56,14 +56,15 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc && node -e \"require('fs').chmodSync('dist/stdio.js', '755')\"",
-    "typecheck": "tsc --noEmit",
+    "build": "tsc && node scripts/build-card.mjs && node -e \"require('fs').chmodSync('dist/stdio.js', '755')\"",
+    "typecheck": "tsc --noEmit && tsc -p card",
     "start": "node dist/index.js",
     "test": "npm run build && node --test tests/*.test.mjs",
     "smoke": "node scripts/smoke-http.mjs",
-    "lint": "biome check --indent-style=space --indent-width=2 src scripts tests",
-    "format": "biome format --write --indent-style=space --indent-width=2 src scripts tests",
+    "lint": "biome check --indent-style=space --indent-width=2 src card scripts tests",
+    "format": "biome format --write --indent-style=space --indent-width=2 src card scripts tests",
     "smoke:stdio": "node scripts/smoke-stdio.mjs",
+    "card:dev": "node scripts/card-dev.mjs",
     "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run smoke:stdio"
   },
   "dependencies": {
@@ -77,8 +78,11 @@
   "devDependencies": {
     "@biomejs/biome": "^2.4.16",
     "@modelcontextprotocol/client": "^2.5.0",
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@types/node": "^20.10.0",
-    "typescript": "^5.3.2"
+    "esbuild": "^0.28.2",
+    "typescript": "^5.3.2",
+    "zod-for-card": "npm:zod@3.25.76"
   }
 }
