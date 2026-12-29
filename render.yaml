@@ -29,7 +29,7 @@ services:
       # it. Empty or anything else, every tool list, answer and post is the
       # one before the card. It needs GET /v1/knowledge/usage on the API.
       - key: ELEPHANT_PLAN_CARDS
-        value: ""
+        value: "on"
       # OpenAI plugin portal domain verification. Public: the server serves it
       # at /.well-known/openai-apps-challenge.
       - key: ELEPHANT_OPENAI_CHALLENGE_TOKEN
