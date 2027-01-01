@@ -45,6 +45,8 @@ const NOW = Date.parse("2026-12-13T12:00:00Z");
 const DAY = 86_400_000;
 const MB = 1024 * 1024;
 const BILLING = "https://elephant.calypso.so/project/billing";
+/** The same page, asked to open on its plan chooser: the link handed on. */
+const CHOOSER = `${BILLING}?manage=plans`;
 const KNOWLEDGE = "https://elephant.calypso.so/buckets";
 const STARTED = "2026-12-01T00:00:00+00:00";
 const RENEWS = "2027-01-01T00:00:00+00:00";
@@ -131,7 +133,7 @@ const ON_STARTER = usage({
 
 const ASK = {
   topic: "standing",
-  link: BILLING,
+  link: CHOOSER,
   knowledgeLink: KNOWLEDGE,
   knowledge: null,
 };
@@ -157,7 +159,7 @@ test("the card is handed the standing as the API gave it, and reads it back", ()
   assert.deepEqual(payload, {
     v: 1,
     serverNowMs: NOW,
-    link: BILLING,
+    link: CHOOSER,
     knowledgeLink: KNOWLEDGE,
     topic: "standing",
     limit: null,
@@ -653,7 +655,7 @@ test("the model is told each fact by name, and a price only where one was sent",
       { name: "Scale", answers: 25000, storage: "10 GB" },
     ],
     pack: { answers: 1000, price_usd: 10 },
-    change_plan_at: BILLING,
+    change_plan_at: CHOOSER,
   });
 });
 
@@ -877,7 +879,7 @@ test("asked how things stand, the tool answers each fact by name with the card's
       { name: "Policies", sources: 6 },
     ],
   });
-  assert.deepEqual([payload.link, payload.knowledgeLink], [BILLING, KNOWLEDGE]);
+  assert.deepEqual([payload.link, payload.knowledgeLink], [CHOOSER, KNOWLEDGE]);
   assert.deepEqual(calls.sort(), [
     "GET /knowledge/buckets",
     "GET /knowledge/usage",
@@ -934,7 +936,7 @@ test("the link out is the console's own, whatever the API states", async () => {
   ]) {
     answers.usage = usage({ upgrade_url: stated });
     const payload = readPlanCardPayload(await call(client, "elephant-usage"));
-    assert.equal(payload.link, BILLING);
+    assert.equal(payload.link, CHOOSER);
   }
   await client.close();
 });
@@ -1002,7 +1004,7 @@ test("switched on, a plan limit's text ends by pointing the assistant at the usa
   const [sentence, note, ...rest] = search.split("\n\n");
   assert.match(
     sentence,
-    /^Elephant can't answer right now: .* upgrade here: https:\/\/elephant\.calypso\.so\/project\/billing$/,
+    /^Elephant can't answer right now: .* upgrade here: https:\/\/elephant\.calypso\.so\/project\/billing\?manage=plans$/,
   );
   assert.equal(note, `${PLAN_LIMIT_NOTE}\n${PlanStanding.afterALimit(true)}`);
   assert.deepEqual(rest, []);

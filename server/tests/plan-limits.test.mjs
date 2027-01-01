@@ -16,6 +16,8 @@ import { ToolPresetRegistry } from "../dist/presets/ToolPresetRegistry.js";
 
 const API_BASE = "https://api.example.test/v1";
 const BILLING = "https://elephant.calypso.so/project/billing";
+/** The same page, asked to open on its plan chooser: the link handed on. */
+const CHOOSER = `${BILLING}?manage=plans`;
 const agents = {
   models: [{ id: "elephant-agent" }],
   defaultModel: "elephant-agent",
@@ -75,9 +77,9 @@ const MONTH = {
   upgrade_url: BILLING,
 };
 const MONTH_MESSAGE = `This workspace has used all 100 free answers for this month. Free answers renew on 1 January 2027. Upgrade to keep asking: ${BILLING}`;
-const MONTH_SENTENCE = `Elephant can't answer right now: this workspace has used all 100 free answers for this month. Free answers renew on 1 January 2027. To keep asking today, upgrade here: ${BILLING}`;
-const DAY_SENTENCE = `Elephant can't answer right now: this workspace has reached today's limit of 20 answers on the Free plan. Answers resume at 00:00 UTC. For a higher daily limit, upgrade here: ${BILLING}`;
-const STORAGE_SENTENCE = `Elephant couldn't add this file: this workspace has used its free storage. Remove a source or upgrade to add more: ${BILLING}`;
+const MONTH_SENTENCE = `Elephant can't answer right now: this workspace has used all 100 free answers for this month. Free answers renew on 1 January 2027. To keep asking today, upgrade here: ${CHOOSER}`;
+const DAY_SENTENCE = `Elephant can't answer right now: this workspace has reached today's limit of 20 answers on the Free plan. Answers resume at 00:00 UTC. For a higher daily limit, upgrade here: ${CHOOSER}`;
+const STORAGE_SENTENCE = `Elephant couldn't add this file: this workspace has used its free storage. Remove a source or upgrade to add more: ${CHOOSER}`;
 
 /** The answer routes: the facts inside `error`, repeated under `detail`. */
 function answerRefusal(error, headers = {}) {
@@ -221,7 +223,7 @@ test("with a fact missing, the API's own sentence is kept and the link added onc
   assert.equal(
     said,
     told(
-      `This workspace has used all 100 free answers for this month. Free answers renew on 1 January 2027. Upgrade to keep asking: ${BILLING}`,
+      `This workspace has used all 100 free answers for this month. Free answers renew on 1 January 2027. Upgrade to keep asking: ${CHOOSER}`,
     ),
   );
   assert.equal(count(said, "https://"), 1);
@@ -238,7 +240,7 @@ test("with a fact missing, the API's own sentence is kept and the link added onc
   );
   assert.equal(
     text(await addFile(await connect())),
-    told(`Storage is full. See: ${BILLING}`),
+    told(`Storage is full. See: ${CHOOSER}`),
   );
 
   // A sentence that ends on its own gets the link as a sentence of its own.
@@ -252,7 +254,7 @@ test("with a fact missing, the API's own sentence is kept and the link added onc
   );
   assert.equal(
     text(await addFile(await connect())),
-    told(`Storage is full. Upgrade here: ${BILLING}`),
+    told(`Storage is full. Upgrade here: ${CHOOSER}`),
   );
 });
 
